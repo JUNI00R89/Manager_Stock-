@@ -73,18 +73,8 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r backend/requirements-dev.txt
 
-      # TEMPORAL: pytest sale con código 5 cuando no hay pruebas. Se acepta solo
-      # ese código hasta la etapa 2 (feat/backend-nucleo). Ver PEN-10.
       - name: Pruebas (pytest)
-        run: |
-          set +e
-          python -m pytest
-          code=$?
-          if [ "$code" -eq 5 ]; then
-            echo "::notice::Todavía no hay pruebas de backend (pytest código 5)."
-            exit 0
-          fi
-          exit $code
+        run: python -m pytest -v
 
       - name: Auditoría de dependencias Python (pip-audit)
         run: |
