@@ -17,8 +17,13 @@ y el orden de construcción en [`docs/plan-etapas.md`](docs/plan-etapas.md).
 
 ## Ramas
 
-- `main` es la única rama estable y está protegida: solo recibe cambios por
-  pull request aprobado y con el CI en verde. Nadie hace push directo.
+- `main` es la única rama estable: solo recibe cambios por pull request
+  aprobado y con el CI en verde. Nadie hace push directo.
+- El repositorio es privado en una cuenta gratuita de GitHub, así que las
+  reglas de protección de `main` (ruleset) **no se aplican**: estas normas se
+  cumplen por disciplina del equipo (ver PEN-19 en `docs/pendientes.md`). En
+  la configuración del repositorio solo se permite "Create a merge commit" y
+  las ramas se borran al mezclar.
 - Cada trabajo sale de `main` actualizado, en una rama con prefijo:
 
 | Prefijo | Uso | Ejemplo |
@@ -93,9 +98,9 @@ abre y mezcla todos los PR desde su cuenta. Para no perder las buenas
 prácticas:
 
 - Todo cambio sigue entrando por rama y PR; nunca push directo a `main`.
-- La protección de `main` exige PR y, desde la etapa 1, CI en verde. La
-  aprobación obligatoria se deja en 0 porque GitHub no deja aprobar el PR
-  propio; vuelve a 1 cuando entren los colaboradores.
+- Antes de mezclar se comprueba a mano que el CI esté en verde (pestaña
+  *Checks*), porque GitHub no lo exige en este plan (PEN-19). La aprobación
+  de otra persona tampoco es posible: GitHub no deja aprobar el PR propio.
 - Antes de mezclar, Frank hace una autorrevisión en la pestaña *Files changed*
   y deja un comentario en el PR con: checklist de la plantilla revisada,
   comandos de prueba y resultado, y quién del equipo validó el módulo (el
