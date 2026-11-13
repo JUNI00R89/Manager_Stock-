@@ -2,6 +2,7 @@
 
 Este documento fija las reglas de trabajo del equipo: ramas, commits, pull
 requests, pruebas y revisión. Cualquier cambio a estas reglas entra por PR.
+Al participar se acepta el [código de conducta](CODE_OF_CONDUCT.md).
 
 ## Equipo y roles
 
