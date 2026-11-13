@@ -1,0 +1,24 @@
+# Declaración de uso de inteligencia artificial
+
+Declaración según la guía ADSO (§13.2). Declarar el uso de IA no invalida el
+trabajo; cada responsable de módulo debe comprender, verificar y poder
+sustentar lo que se entrega.
+
+**Herramienta:** Claude Code (Anthropic), asistente de programación en la
+terminal, usado bajo supervisión del equipo en el equipo de Frank.
+
+**Modalidad general:** la IA analiza el prototipo, porta los archivos que el
+equipo aprueba, redacta documentación y ejecuta las pruebas. El equipo decide
+el alcance, revisa y mezcla cada pull request en GitHub.
+
+## Registro por etapa
+
+### Etapa 0 — `chore/base-repo`
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Análisis del prototipo (dependencias, pruebas, archivos a excluir); creación del repositorio; redacción de configuración, licencia, CHANGELOG, CONTRIBUTING, SECURITY, CODEOWNERS, plantillas, estructura de `docs/`, plan de etapas, registro de pendientes y ADR-001/002. |
+| Partes afectadas | `.gitignore`, `.gitattributes`, `README.md`, `.env.example`, `package.json`, `package-lock.json` (regenerado sin Electron), `vite.config.ts` (sin el resolvedor de Figma), `LICENSE`, `ATTRIBUTIONS.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`, `.github/*`, `docs/*`. Copiados sin cambios del prototipo: `tsconfig.json`, `postcss.config.mjs`, `vitest.config.ts`, `pytest.ini`, `backend/requirements*.txt`. |
+| Validación humana | |
+| Limitaciones | |
+| Responsabilidad | Frank Junior Benítez Mosquera (líder técnico) |

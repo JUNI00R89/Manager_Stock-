@@ -1,0 +1,50 @@
+# Plan de etapas
+
+El repositorio oficial se construye por etapas a partir del prototipo
+funcional, llevando solo lo que está sólido (funciona y tiene pruebas, o se
+verifica arrancando la app). Cada etapa es una rama y un pull request hacia
+`main`.
+
+El orden se ajustó después de analizar las dependencias del prototipo:
+
+- **Suscripciones** sube a la etapa 4: el negocio y el catálogo usan los
+  límites del plan (`services/subscriptions.py`) y casi todas las pruebas
+  consultan `/api/subscription`.
+- **Plataforma y soporte** pasa a su propia etapa (11): `test_sales_api.py`
+  recorre todos los módulos y solo puede pasar al final.
+- `backend/main.py`, `src/app/routes.tsx`, el menú de `Layout.tsx` y
+  `permissions.ts` crecen en cada etapa con las líneas del módulo que entra,
+  para que cada commit compile.
+
+| Etapa | Rama | Contenido | Abre el PR | Revisa | Depende de | Estado |
+|---|---|---|---|---|---|---|
+| 0 | `chore/base-repo` | Repositorio, configuración base, licencia, CHANGELOG, CONTRIBUTING, SECURITY, CODEOWNERS, plantillas, `docs/`, ADR-001 y ADR-002 | Frank | Fabián | — | En curso |
+| 1 | `ci/pipeline` | GitHub Actions: `npm ci`, `npm test`, `npm run build`, `pip install`, `pytest`, `npm audit`, `pip-audit` | Fabián | Frank | 0 | Pendiente |
+| 2 | `feat/backend-nucleo` | Esquema de BD, configuración, seguridad, sesiones, middleware de permisos, límites de intentos, CORS; routers auth, negocio, sistema y soporte; script de SUPERADMIN y respaldo; pruebas de autenticación | Frank | Fabián | 1 | Pendiente |
+| 3 | `feat/frontend-base` | Shell, layout, componentes `ui`, contextos, permisos, servicio de datos, login, registro, configuración del negocio, usuarios y roles, bitácora, suspensión y soporte, landing | Miguel | Frank | 2 | Pendiente |
+| 4 | `feat/suscripciones` | Planes, límites, pagos verificados y página de suscripción + pruebas | Fabián | Frank | 2, 3 | Pendiente |
+| 5 | `feat/catalogo` | Productos, categorías, imágenes, importar Excel, SKU automático + pruebas | Frank | Miguel | 4 | Pendiente |
+| 6 | `feat/ventas-caja` | Ventas, POS, caja, checkout, dashboard, reportes y alertas + pruebas | Fabián | Miguel | 5 | Pendiente |
+| 7 | `feat/inventario-bodega` | Inventario, bodega, movimientos, proveedores, órdenes de compra, conteos y traslados + pruebas | Frank | Fabián | 5 | Pendiente |
+| 8 | `feat/restaurante` | Pedidos, mesas, recetas, cocina, mesero; Firebase solo para pedidos (reglas, funciones y emuladores) + pruebas | Miguel | Fabián | 6 | Pendiente |
+| 9 | `feat/hotel` | Habitaciones, reservas, cargos, abonos, devoluciones, limpieza, ingresos + pruebas | Miguel | Frank | 6, 8 | Pendiente |
+| 10 | `feat/servicios-citas` | Servicios, profesionales y citas + pruebas | Miguel | Fabián | 6 | Pendiente |
+| 11 | `feat/plataforma` | Administración global (SUPERADMIN), soporte de plataforma, prueba de integración completa, datos de demostración | Fabián | Frank | 2–10 | Pendiente |
+| 12 | `docs/cierre` | `openapi.json` + script, README completo, ADR pendientes, 1.0.0 en CHANGELOG, matriz de evidencias completa, lanzadores de Windows | Frank | Miguel | 11 | Pendiente |
+
+## Decisiones abiertas
+
+| Tema | Etapa afectada | Estado |
+|---|---|---|
+| Importar Excel y SKU automático están en ramas del prototipo sin mezclar (`feat/importar-productos`, `feat/sku-automatico`): mezclar antes o portar desde la rama | 5 | Por decidir |
+| Modo escritorio en `dataService.ts`, `Layout.tsx` y `Login.tsx`: retirarlo o portarlo sin el seed | 3 | Por decidir |
+| `Dashboard` depende de productos, ventas y hotel: portarlo en la etapa 3 o en la 6 | 3, 6 | Por decidir |
+| Página `/design-preview` | 3 | Por decidir |
+| Lockfile de Python (PEN-01) | 1 | Por decidir |
+| Usuario de GitHub de Miguel para `CODEOWNERS` | 0 | Pendiente |
+
+## Fuera del repositorio oficial
+
+App de escritorio (`electron/`, `desktop-seed.json`), sobras de Figma Make,
+documentos de formulación del proyecto (`docs_Ms/`), bitácoras e informes de
+análisis del prototipo, bases de datos, builds y dependencias instaladas.

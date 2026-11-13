@@ -20,6 +20,7 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
   (historia, defecto y tarea técnica).
 - Estructura de `docs/` (adr, architecture, api, data, security, testing,
   operations, evidence), matriz de evidencias y registro de pendientes.
+- Plan de etapas (`docs/plan-etapas.md`) y declaración de uso de IA.
 
 ### Removed
 - Del prototipo no pasan la app de escritorio (Electron) ni el resolvedor de
