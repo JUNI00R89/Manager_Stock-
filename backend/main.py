@@ -28,6 +28,7 @@ from backend.core.security import hash_password, purge_expired_sessions
 from backend.routers import (
     auth,
     business,
+    support,
     system,
 )
 from backend.services.business_types import process_due_type_transitions
@@ -95,6 +96,6 @@ app.middleware("http")(authenticate_and_authorize)
 # system, catalog, sales, suppliers, inventory, purchase_orders, inventory_counts,
 # inventory_transfers, inventory_reports, cash, hotel, services, orders, tables, recipes.
 for module in (
-    auth, business, system,
+    auth, business, support, system,
 ):
     app.include_router(module.router)
