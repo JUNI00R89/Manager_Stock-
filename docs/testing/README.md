@@ -32,6 +32,7 @@ Cada `test_*.py` es un script que usa su propia base SQLite temporal;
 | `test_auth_security.py` | Límites de login y registro, concurrencia, CORS, purga de sesiones | 2 |
 | `test_business_core.py` | Configuración, dashboard, bitácora, empleados, roles, permisos, cambio de tipo, logout | 2 |
 | `test_support_owner.py` | Negocio suspendido, caso y mensajes de soporte | 2 |
+| `test_subscriptions.py` | Solicitud, confirmación, renovación anticipada y mensual, referencias duplicadas, vencimientos, cancelación y links de pago | 4 |
 
 ## Pruebas del frontend
 
@@ -46,6 +47,7 @@ y `src/test/setup.ts`.
 | `services/dataService.test.ts` | Cliente de la API y mensajes de error | 3 |
 | `services/desktopSubscriptions.test.ts` | Suscripciones en modo escritorio | 3 |
 | `pages/BusinessSetup.test.tsx` | Asistente de configuración inicial | 3 |
+| `pages/Subscription.test.ts` | Solo se aceptan links de pago https | 4 |
 | `pages/secureContext.test.ts` | Ninguna página usa `crypto.randomUUID()` directo (red local sin HTTPS) | 3 |
 | `utils/*.test.ts` | Errores, notificaciones, formato COP, imágenes, pronóstico de ingresos, riesgo de productos | 3 |
 
