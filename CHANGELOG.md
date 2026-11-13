@@ -14,6 +14,8 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
   Vite, TypeScript, PostCSS, Vitest, pytest y `.env.example` comentado.
 - Licencia propietaria y atribuciones de terceros.
 - Este CHANGELOG.
+- Guías de colaboración (`CONTRIBUTING.md`, con equipo y roles) y de
+  seguridad (`SECURITY.md`).
 
 ### Removed
 - Del prototipo no pasan la app de escritorio (Electron) ni el resolvedor de

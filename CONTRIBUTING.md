@@ -1,0 +1,107 @@
+# Cómo contribuir a Manager Stock
+
+Este documento fija las reglas de trabajo del equipo: ramas, commits, pull
+requests, pruebas y revisión. Cualquier cambio a estas reglas entra por PR.
+
+## Equipo y roles
+
+| Integrante | GitHub | Rol (guía ADSO) | Responsable de |
+|---|---|---|---|
+| Frank Junior Benítez Mosquera | [@JUNI00R89](https://github.com/JUNI00R89) | Líder técnico / dueño del repositorio | Estructura, backend núcleo, catálogo, inventario, cierre y release |
+| Fabián Marín Montoya | [@FABIAN-00906](https://github.com/FABIAN-00906) | Responsable de calidad y seguridad | CI, pruebas, seguridad, ventas y caja, suscripciones, plataforma |
+| Miguel Ángel Castilla Bedoya | `<usuario-miguel>` | Representante del equipo / frontend | Shell del frontend, restaurante, hotel, servicios, manual de usuario |
+
+Las rutas de cada responsable están en [`.github/CODEOWNERS`](.github/CODEOWNERS)
+y el orden de construcción en [`docs/plan-etapas.md`](docs/plan-etapas.md).
+
+## Ramas
+
+- `main` es la única rama estable y está protegida: solo recibe cambios por
+  pull request aprobado y con el CI en verde. Nadie hace push directo.
+- Cada trabajo sale de `main` actualizado, en una rama con prefijo:
+
+| Prefijo | Uso | Ejemplo |
+|---|---|---|
+| `feat/` | Funcionalidad nueva | `feat/catalogo` |
+| `fix/` | Corrección | `fix/caja-cierre` |
+| `docs/` | Documentación | `docs/cierre` |
+| `test/` | Solo pruebas | `test/hotel-abonos` |
+| `ci/` | Pipeline | `ci/pipeline` |
+| `chore/` | Mantenimiento | `chore/base-repo` |
+| `refactor/` | Cambio interno sin cambiar comportamiento | `refactor/dataservice` |
+
+```bash
+git checkout main
+git pull
+git checkout -b feat/<tema>
+```
+
+La decisión de no usar rama `dev` está en
+[ADR-002](docs/adr/ADR-002-flujo-de-ramas.md).
+
+## Commits
+
+[Conventional Commits](https://www.conventionalcommits.org/es/) en español,
+con alcance cuando aplique:
+
+```
+feat(catalogo): generar el SKU cuando viene vacío
+fix(caja): no cerrar un turno con ventas pendientes
+docs(readme): agregar pasos de instalación
+test(hotel): cubrir abonos duplicados
+ci: agregar auditoría de dependencias
+chore(deps): actualizar lockfile
+```
+
+- Commits pequeños: cada uno compila y pasa sus pruebas por sí solo.
+- Nunca se cambian fechas ni autores de commits.
+- Nunca se versionan `.env` reales, bases de datos (`*.db`), `backend/data/`,
+  llaves, tokens ni builds.
+
+## Pruebas antes de cada commit
+
+```powershell
+# Backend (Windows): todas las pruebas o un archivo
+.venv\Scripts\python.exe -m pytest
+.venv\Scripts\python.exe -m pytest backend/tests/test_auth_security.py
+
+# Frontend
+npm test
+npm run build
+```
+
+Si una prueba falla, no se hace commit: se corrige o se explica en el PR.
+
+## Pull requests
+
+1. Push de la rama y PR hacia `main` con la
+   [plantilla](.github/pull_request_template.md) completa.
+2. Al menos **1 aprobación** de otra persona (según `CODEOWNERS` y el plan
+   de etapas) y CI en verde.
+3. Quien abre el PR no lo aprueba. Lo mezcla quien abrió el PR, después de
+   la aprobación.
+4. Cada PR actualiza, si aplica: `CHANGELOG.md` ([Unreleased]),
+   `docs/evidence/README.md`, ADR nuevos y `docs/declaracion-ia.md`.
+
+## Definición de listo
+
+- Criterios de aceptación cumplidos.
+- Código revisado e integrado.
+- Pruebas nuevas o actualizadas.
+- Pipeline aprobado.
+- Documentación afectada actualizada.
+- Sin secretos ni datos sensibles.
+- Evidencia enlazada en `docs/evidence/README.md`.
+- Deuda o limitación registrada cuando aplique.
+
+## Issues
+
+Use las plantillas de `.github/ISSUE_TEMPLATE/`: historia/funcionalidad,
+defecto o tarea técnica.
+
+## Uso de IA
+
+Todo uso de herramientas de IA se declara en
+[`docs/declaracion-ia.md`](docs/declaracion-ia.md). El responsable del módulo
+completa la validación humana y debe poder explicar el código en la
+sustentación.
