@@ -16,6 +16,7 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 - Este CHANGELOG.
 - Guías de colaboración (`CONTRIBUTING.md`, con equipo y roles) y de
   seguridad (`SECURITY.md`).
+- Código de conducta (`CODE_OF_CONDUCT.md`).
 - `.github/CODEOWNERS`, plantilla de pull request y plantillas de issues
   (historia, defecto y tarea técnica).
 - Estructura de `docs/` (adr, architecture, api, data, security, testing,
