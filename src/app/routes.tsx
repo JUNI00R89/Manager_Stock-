@@ -6,6 +6,7 @@ import { Login } from './pages/Login';
 import { Register } from './pages/Register';
 import { BusinessSetup } from './pages/BusinessSetup';
 import { Dashboard } from './pages/Dashboard';
+import { Subscription } from './pages/Subscription';
 import { Settings } from './pages/Settings';
 import { UsersRoles } from './pages/UsersRoles';
 import { ActivityLog } from './pages/ActivityLog';
@@ -97,6 +98,7 @@ export const router = createBrowserRouter([
       { path: 'dashboard', element: <Dashboard /> },
       { path: 'activity', element: <ActivityLog /> },
       { path: 'users-roles', element: <UsersRoles /> },
+      { path: 'subscription', element: <Subscription /> },
       { path: 'settings', element: <Settings /> },
     ],
   },
