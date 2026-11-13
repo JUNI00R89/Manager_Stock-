@@ -1,0 +1,383 @@
+@import './fonts.css';
+@import './tailwind.css';
+@import './theme.css';
+
+
+@layer base {
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { min-width: 320px; background: var(--background); color: var(--foreground); font-family: var(--font-sans, 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif); -webkit-font-smoothing: antialiased; }
+  button, input, select, textarea { font: inherit; }
+  button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  /* Todas las cifras con ancho de dígito fijo. */
+  .num, table, th, td, [data-slot="badge"], [data-slot="progress"] { font-variant-numeric: tabular-nums; }
+}
+
+/* Animated login backdrop: locally rendered, lightweight and reduced-motion aware. */
+.login-scene {
+  background: radial-gradient(ellipse at 10% 15%, rgba(242,106,27,.38), transparent 36%),
+              radial-gradient(ellipse at 90% 80%, rgba(255,138,76,.22), transparent 38%),
+              linear-gradient(125deg, #0D0D10 0%, #17171B 48%, #0D0D10 100%);
+  isolation: isolate;
+}
+.login-orb { position: absolute; pointer-events: none; border-radius: 9999px; filter: blur(70px); opacity: .36; will-change: transform; }
+.login-orb-one { width: 24rem; height: 24rem; background: #F26A1B; top: -6rem; left: -5rem; animation: login-drift-one 18s ease-in-out infinite alternate; }
+.login-orb-two { width: 30rem; height: 30rem; background: #FF8A4C; bottom: -11rem; right: -8rem; animation: login-drift-two 22s ease-in-out infinite alternate; }
+.login-grid { position: absolute; inset: 0; pointer-events: none; opacity: .12; background-image: linear-gradient(rgba(255,255,255,.14) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.14) 1px, transparent 1px); background-size: 46px 46px; mask-image: linear-gradient(90deg, black, transparent 85%); }
+@keyframes login-drift-one { from { transform: translate3d(0,0,0) scale(1); } to { transform: translate3d(15vw,16vh,0) scale(1.12); } }
+@keyframes login-drift-two { from { transform: translate3d(0,0,0) scale(1); } to { transform: translate3d(-14vw,-10vh,0) scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { .login-orb-one, .login-orb-two { animation: none; } html { scroll-behavior: auto; } }
+
+/* ── Animaciones de bloques ─────────────────────────────────────────────────
+   Mismo lenguaje que la referencia:
+   · hidden → show: opacity 0→1 y y 12→0.
+   · Sin animar `filter`: combinado con el backdrop-filter de las tarjetas
+     producía parpadeos y tarjetas borrosas en equipos con poca GPU.
+   · fill-mode "backwards" (no "forwards"): al terminar, cada bloque recupera
+     sus propios estilos (hover, transforms de motion, etc.).
+   · Escalonado 80 ms y tope en el bloque 12: en listas largas el resto se
+     muestra ya montado, así no se animan decenas de elementos a la vez.
+   · Todo se desactiva con prefers-reduced-motion al final del archivo. */
+@keyframes ms-reveal {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+/* Entrada más corta, para tarjetas anidadas (evita desplazamientos largos). */
+@keyframes ms-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Tarjetas de la vista: entran con un desplazamiento corto en cascada. */
+[data-slot="card"]:not([data-slot="card"] *) {
+  animation: ms-reveal 0.6s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+[data-slot="card"]:nth-child(1) { animation-delay: 0s; }
+[data-slot="card"]:nth-child(2) { animation-delay: 0.08s; }
+[data-slot="card"]:nth-child(3) { animation-delay: 0.16s; }
+[data-slot="card"]:nth-child(4) { animation-delay: 0.24s; }
+[data-slot="card"]:nth-child(5) { animation-delay: 0.32s; }
+[data-slot="card"]:nth-child(6) { animation-delay: 0.4s; }
+[data-slot="card"]:nth-child(7) { animation-delay: 0.48s; }
+[data-slot="card"]:nth-child(8) { animation-delay: 0.56s; }
+[data-slot="card"]:nth-child(9) { animation-delay: 0.64s; }
+[data-slot="card"]:nth-child(10) { animation-delay: 0.72s; }
+[data-slot="card"]:nth-child(11) { animation-delay: 0.8s; }
+[data-slot="card"]:nth-child(12) { animation-delay: 0.88s; }
+[data-slot="card"]:nth-child(n + 13) { animation: none; }
+/* Tarjetas dentro de otra tarjeta: entrada corta y sin espera. */
+[data-slot="card"] [data-slot="card"] {
+  animation: ms-rise 0.4s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation-delay: 0s;
+}
+
+/* Listas, filas y bloques que no son tarjetas: .stagger-in en el contenedor. */
+.stagger-in > * { animation: ms-reveal 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.stagger-in > *:nth-child(1) { animation-delay: 0s; }
+.stagger-in > *:nth-child(2) { animation-delay: 0.06s; }
+.stagger-in > *:nth-child(3) { animation-delay: 0.12s; }
+.stagger-in > *:nth-child(4) { animation-delay: 0.18s; }
+.stagger-in > *:nth-child(5) { animation-delay: 0.24s; }
+.stagger-in > *:nth-child(6) { animation-delay: 0.3s; }
+.stagger-in > *:nth-child(7) { animation-delay: 0.36s; }
+.stagger-in > *:nth-child(8) { animation-delay: 0.42s; }
+.stagger-in > *:nth-child(9) { animation-delay: 0.48s; }
+.stagger-in > *:nth-child(10) { animation-delay: 0.54s; }
+.stagger-in > *:nth-child(11) { animation-delay: 0.6s; }
+.stagger-in > *:nth-child(12) { animation-delay: 0.66s; }
+.stagger-in > *:nth-child(n + 13) { animation: none; }
+
+/* Contadores y badges que aparecen cuando termina de cargar: pequeño rebote. */
+@keyframes ms-pop {
+  0% { opacity: 0; transform: scale(0.5); }
+  60% { opacity: 1; transform: scale(1.15); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.pop-in { animation: ms-pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) backwards; }
+
+/* Barras de progreso: se llenan de izquierda a derecha, en paralelo. */
+@keyframes ms-grow-x {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.bar-fill {
+  transform-origin: left center;
+  animation: ms-grow-x 0.8s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@layer components {
+  /* Feedback de pulsación al presionar cualquier botón (equivale a whileTap 0.95).
+     Los utilitarios de Tailwind (transition-colors, transition-all…) siguen
+     ganando por orden de capas, así que no se rompe ninguna transición. */
+  button:not(:disabled) {
+    transition-property: transform;
+    transition-duration: 150ms;
+    transition-timing-function: ease-out;
+  }
+  button:not(:disabled):active { transform: scale(0.95); }
+}
+
+/* ── Estilo de tarjetas ─────────────────────────────────────────────────────
+   Solo las tarjetas de la vista: `:not([data-slot="card"] *)` deja fuera las
+   que van dentro de otra tarjeta, que conservan su estilo original.
+   Reglas sin capa a propósito: tienen prioridad sobre los utilitarios que cada
+   página aplica (rounded-2xl, shadow-sm, p-5…), así todas las tarjetas de la
+   vista comparten radio, elevación y aire. */
+[data-slot="card"]:not([data-slot="card"] *) {
+  border-radius: 1.25rem;
+  box-shadow: var(--app-shadow-card);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  background: var(--card);
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+/* Un poco más de tamaño: las tarjetas de la vista con p-5 (1.25rem) pasan a
+   1.5rem por lado. Las de dentro se quedan como estaban. */
+[data-slot="card"].p-5:not([data-slot="card"] *) { padding: 1.5rem; }
+/* Excepciones: variantes que salen del estilo común. */
+[data-slot="card"].rounded-3xl:not([data-slot="card"] *) { border-radius: 1.5rem; }
+[data-slot="card"].border-dashed:not([data-slot="card"] *) { box-shadow: none; }
+/* Hover: sin destello ni sombra de color. Las tarjetas tampoco se elevan. */
+[data-slot="card"]:not([data-slot="card"] *):hover {
+  box-shadow: var(--app-shadow-card);
+}
+
+/* ── Marco de la aplicación ─────────────────────────────────────────────────
+   El lienzo, la barra lateral y el header comparten el mismo lenguaje en ambos
+   modos: salvia cálida en claro, vidrio oscuro en oscuro. */
+.app-shell {
+  background:
+    radial-gradient(ellipse 58% 48% at 8% 0%, color-mix(in srgb, var(--brand-primary) 7%, transparent), transparent 64%),
+    radial-gradient(ellipse 52% 46% at 100% 100%, rgba(111, 143, 120, 0.16), transparent 70%),
+    var(--brand-background);
+}
+
+.dark .app-shell {
+  background:
+    radial-gradient(ellipse 55% 45% at 8% 0%, color-mix(in srgb, var(--brand-primary) 14%, transparent), transparent 62%),
+    radial-gradient(ellipse 45% 40% at 100% 100%, color-mix(in srgb, var(--brand-secondary) 8%, transparent), transparent 65%),
+    var(--brand-background);
+}
+
+.app-sidebar {
+  background: var(--brand-surface);
+  background: var(--sidebar);
+  border: 1px solid var(--sidebar-border);
+  box-shadow: var(--app-shadow-chrome);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+
+/* Scrollbar fina y discreta para el menú lateral. El menú de bodega es largo,
+   así que la barra debe acompañar sin robar ancho ni protagonismo. */
+[data-sidebar-nav="true"] {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--sidebar-foreground) 26%, transparent) transparent;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+[data-sidebar-nav="true"]::-webkit-scrollbar {
+  width: 6px;
+}
+
+[data-sidebar-nav="true"]::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+[data-sidebar-nav="true"]::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sidebar-foreground) 24%, transparent);
+}
+
+[data-sidebar-nav="true"]::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--brand-primary) 55%, transparent);
+}
+
+[data-sidebar-nav="true"]::-webkit-scrollbar-thumb:active {
+  background: var(--brand-primary);
+}
+
+[data-sidebar-nav="true"]::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Con la barra colapsada el ancho es mínimo: ocultamos la barra de scroll para
+   que no consuma el espacio y los iconos conserven sus 22 px. La navegación
+   sigue siendo desplazable con la rueda o el trackpad. */
+.app-sidebar-collapsed [data-sidebar-nav="true"] {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.app-sidebar-collapsed [data-sidebar-nav="true"]::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+.app-header {
+  background: var(--brand-surface);
+  background: var(--app-header-bg);
+  border: 1px solid var(--border);
+  box-shadow: var(--app-shadow-chrome);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+
+.app-nav-indicator {
+  background: var(--brand-soft);
+  background: var(--nav-active-bg);
+  border: 1px solid var(--nav-active-border);
+  box-shadow: var(--nav-active-shadow);
+  backdrop-filter: blur(12px) saturate(150%);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+}
+
+.app-mobile-nav {
+  background: var(--brand-surface);
+  background: var(--sidebar);
+  border-top: 1px solid var(--sidebar-border);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+
+/* Números: anchura fija de dígito para que no salten al contar ni en tablas. */
+.num, table { font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="card"], [data-slot="card"] [data-slot="card"], .stagger-in > *, .pop-in, .bar-fill { animation: none !important; }
+  button:not(:disabled):active { transform: none !important; }
+  [data-slot="card"]:hover { transform: none !important; }
+}
+
+/* Shared brand tokens. Each business can override these through its saved appearance settings. */
+:root {
+  --brand-primary: #F26A1B;
+  --brand-secondary: #FF8A4C;
+  --brand-accent: #FFC09B;
+  --brand-background: #DEE4DA;
+  --brand-surface: #EEF2EC;
+  --brand-soft: #F26A1B14;
+}
+.bg-orange-600, .bg-orange-500 { background-color: var(--brand-primary) !important; }
+.text-orange-600, .text-orange-500, .text-orange-700 { color: var(--brand-primary) !important; }
+.border-orange-200, .border-orange-300, .border-orange-400 { border-color: color-mix(in srgb, var(--brand-primary) 25%, white) !important; }
+.bg-orange-50 { background-color: var(--brand-soft) !important; }
+.hover\\:bg-orange-700:hover, .hover\\:bg-orange-600:hover { background-color: color-mix(in srgb, var(--brand-primary) 86%, black) !important; }
+.bg-background { background-color: var(--brand-background) !important; }
+.bg-card { background-color: var(--brand-surface) !important; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline-color: var(--brand-primary); }
+::selection { background: color-mix(in srgb, var(--brand-primary) 20%, transparent); }
+
+/* Brand-aware gradients for common legacy utility classes. */
+.from-orange-400, .from-orange-500, .from-orange-600 { --tw-gradient-from: var(--brand-primary) !important; }
+.to-yellow-500, .to-amber-500, .to-orange-600, .to-orange-700 { --tw-gradient-to: var(--brand-secondary) !important; }
+.from-orange-50 { --tw-gradient-from: var(--brand-soft) !important; }
+.border-orange-200, .border-orange-300 { border-color: color-mix(in srgb, var(--brand-primary) 22%, white) !important; }
+
+/* ── Avisos y tarjetas con colores fijos en modo oscuro ─────────────────────
+   Varias pantallas heredadas usan fondos pastel y textos oscuros sin variantes
+   `dark:`. Aquí se adaptan solo dentro del marco autenticado (`.app-shell`),
+   sin tocar las vistas públicas de acceso o descargas. Las variantes `dark:`
+   explícitas siguen ganando porque tienen mayor especificidad. */
+@layer utilities {
+  :where(.dark .app-shell) .bg-white:not([class*="dark:bg-"]) { background-color: var(--card); }
+
+  :where(.dark .app-shell) :is(.bg-slate-50, .bg-gray-50, .bg-zinc-50, .bg-neutral-50, .bg-stone-50):not([class*="dark:bg-"]) {
+    background-color: rgba(255, 255, 255, 0.05);
+  }
+  :where(.dark .app-shell) :is(.bg-slate-100, .bg-gray-100, .bg-zinc-100, .bg-neutral-100, .bg-stone-100):not([class*="dark:bg-"]) {
+    background-color: rgba(255, 255, 255, 0.08);
+  }
+  :where(.dark .app-shell) :is(.text-slate-500, .text-gray-500, .text-zinc-500, .text-neutral-500, .text-stone-500):not([class*="dark:text-"]) {
+    color: #94a3b8;
+  }
+  :where(.dark .app-shell) :is(.text-slate-600, .text-gray-600, .text-zinc-600, .text-neutral-600, .text-stone-600):not([class*="dark:text-"]) {
+    color: #cbd5e1;
+  }
+  :where(.dark .app-shell) :is(.text-slate-700, .text-gray-700, .text-zinc-700, .text-neutral-700, .text-stone-700):not([class*="dark:text-"]) {
+    color: #e2e8f0;
+  }
+  :where(.dark .app-shell) :is(.text-slate-800, .text-slate-900, .text-slate-950, .text-gray-800, .text-gray-900, .text-gray-950, .text-zinc-800, .text-zinc-900, .text-neutral-800, .text-neutral-900, .text-stone-800, .text-stone-900):not([class*="dark:text-"]) {
+    color: #f8fafc;
+  }
+  :where(.dark .app-shell) :is(.border-slate-100, .border-gray-100, .border-zinc-100, .border-neutral-100, .border-stone-100):not([class*="dark:border-"]) {
+    border-color: rgba(255, 255, 255, 0.08);
+  }
+  :where(.dark .app-shell) :is(.border-slate-200, .border-gray-200, .border-zinc-200, .border-neutral-200, .border-stone-200):not([class*="dark:border-"]) {
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+  :where(.dark .app-shell) :is(.border-slate-300, .border-gray-300, .border-zinc-300, .border-neutral-300, .border-stone-300):not([class*="dark:border-"]) {
+    border-color: rgba(255, 255, 255, 0.18);
+  }
+
+  /* Ámbar / amarillo */
+  :where(.dark .app-shell) :is(.bg-amber-50, .bg-yellow-50):not([class*="dark:bg-"]) { background-color: color-mix(in srgb, #f59e0b 14%, transparent); }
+  :where(.dark .app-shell) :is(.bg-amber-100, .bg-yellow-100):not([class*="dark:bg-"]) { background-color: color-mix(in srgb, #f59e0b 20%, transparent); }
+  :where(.dark .app-shell) :is(.text-amber-600, .text-yellow-600):not([class*="dark:text-"]) { color: #fbbf24; }
+  :where(.dark .app-shell) :is(.text-amber-700, .text-amber-800, .text-amber-900, .text-yellow-700, .text-yellow-800, .text-yellow-900):not([class*="dark:text-"]) { color: #fcd34d; }
+  :where(.dark .app-shell) :is(.border-amber-100, .border-yellow-100):not([class*="dark:border-"]) { border-color: color-mix(in srgb, #f59e0b 22%, transparent); }
+  :where(.dark .app-shell) :is(.border-amber-200, .border-amber-300, .border-yellow-200, .border-yellow-300):not([class*="dark:border-"]) { border-color: color-mix(in srgb, #f59e0b 34%, transparent); }
+
+  /* Naranja de marca (los tonos 50/500 ya usan --brand-*) */
+  :where(.dark .app-shell) .bg-orange-100:not([class*="dark:bg-"]) { background-color: color-mix(in srgb, var(--brand-primary) 20%, transparent); }
+  :where(.dark .app-shell) :is(.text-orange-800, .text-orange-900):not([class*="dark:text-"]) { color: color-mix(in srgb, var(--brand-primary) 60%, white); }
+  :where(.dark .app-shell) .border-orange-100:not([class*="dark:border-"]) { border-color: color-mix(in srgb, var(--brand-primary) 24%, transparent); }
+
+  /* Rosa / rojo / rosa fuerte */
+  :where(.dark .app-shell) :is(.bg-rose-50, .bg-red-50, .bg-pink-50):not([class*="dark:bg-"]) { background-color: color-mix(in srgb, #f43f5e 14%, transparent); }
+  :where(.dark .app-shell) :is(.bg-rose-100, .bg-red-100, .bg-pink-100):not([class*="dark:bg-"]) { background-color: color-mix(in srgb, #f43f5e 20%, transparent); }
+  :where(.dark .app-shell) :is(.text-rose-600, .text-red-600, .text-pink-600):not([class*="dark:text-"]) { color: #fb7185; }
+  :where(.dark .app-shell) :is(.text-rose-700, .text-rose-800, .text-rose-900, .text-red-700, .text-red-800, .text-red-900, .text-pink-700, .text-pink-800, .text-pink-900):not([class*="dark:text-"]) { color: #fda4af; }
+  :where(.dark .app-shell) :is(.border-rose-100, .border-red-100, .border-pink-100):not([class*="dark:border-"]) { border-color: color-mix(in srgb, #f43f5e 22%, transparent); }
+  :where(.dark .app-shell) :is(.border-rose-200, .border-rose-300, .border-red-200, .border-red-300, .border-pink-200, .border-pink-300):not([class*="dark:border-"]) { border-color: color-mix(in srgb, #f43f5e 34%, transparent); }
+
+  /* Verde / esmeralda / teal */
+  :where(.dark .app-shell) :is(.bg-emerald-50, .bg-green-50, .bg-teal-50):not([class*="dark:bg-"]) { background-color: color-mix(in srgb, #10b981 14%, transparent); }
+  :where(.dark .app-shell) :is(.bg-emerald-100, .bg-green-100, .bg-teal-100):not([class*="dark:bg-"]) { background-color: color-mix(in srgb, #10b981 20%, transparent); }
+  :where(.dark .app-shell) :is(.text-emerald-600, .text-green-600, .text-teal-600):not([class*="dark:text-"]) { color: #34d399; }
+  :where(.dark .app-shell) :is(.text-emerald-700, .text-emerald-800, .text-emerald-900, .text-green-700, .text-green-800, .text-green-900, .text-teal-700, .text-teal-800, .text-teal-900):not([class*="dark:text-"]) { color: #6ee7b7; }
+  :where(.dark .app-shell) :is(.border-emerald-100, .border-green-100, .border-teal-100):not([class*="dark:border-"]) { border-color: color-mix(in srgb, #10b981 22%, transparent); }
+  :where(.dark .app-shell) :is(.border-emerald-200, .border-emerald-300, .border-green-200, .border-green-300, .border-teal-200, .border-teal-300):not([class*="dark:border-"]) { border-color: color-mix(in srgb, #10b981 34%, transparent); }
+
+  /* Azul / cielo */
+  :where(.dark .app-shell) :is(.bg-blue-50, .bg-sky-50):not([class*="dark:bg-"]) { background-color: color-mix(in srgb, #3b82f6 14%, transparent); }
+  :where(.dark .app-shell) :is(.bg-blue-100, .bg-sky-100):not([class*="dark:bg-"]) { background-color: color-mix(in srgb, #3b82f6 20%, transparent); }
+  :where(.dark .app-shell) :is(.text-blue-600, .text-sky-600):not([class*="dark:text-"]) { color: #60a5fa; }
+  :where(.dark .app-shell) :is(.text-blue-700, .text-blue-800, .text-blue-900, .text-sky-700, .text-sky-800, .text-sky-900):not([class*="dark:text-"]) { color: #93c5fd; }
+  :where(.dark .app-shell) :is(.border-blue-100, .border-sky-100):not([class*="dark:border-"]) { border-color: color-mix(in srgb, #3b82f6 22%, transparent); }
+  :where(.dark .app-shell) :is(.border-blue-200, .border-blue-300, .border-sky-200, .border-sky-300):not([class*="dark:border-"]) { border-color: color-mix(in srgb, #3b82f6 34%, transparent); }
+
+  /* Índigo / violeta / púrpura */
+  :where(.dark .app-shell) :is(.bg-indigo-50, .bg-violet-50, .bg-purple-50):not([class*="dark:bg-"]) { background-color: color-mix(in srgb, #8b5cf6 14%, transparent); }
+  :where(.dark .app-shell) :is(.bg-indigo-100, .bg-violet-100, .bg-purple-100):not([class*="dark:bg-"]) { background-color: color-mix(in srgb, #8b5cf6 20%, transparent); }
+  :where(.dark .app-shell) :is(.text-indigo-600, .text-violet-600, .text-purple-600):not([class*="dark:text-"]) { color: #a78bfa; }
+  :where(.dark .app-shell) :is(.text-indigo-700, .text-indigo-800, .text-indigo-900, .text-violet-700, .text-violet-800, .text-violet-900, .text-purple-700, .text-purple-800, .text-purple-900):not([class*="dark:text-"]) { color: #c4b5fd; }
+  :where(.dark .app-shell) :is(.border-indigo-100, .border-violet-100, .border-purple-100):not([class*="dark:border-"]) { border-color: color-mix(in srgb, #8b5cf6 22%, transparent); }
+  :where(.dark .app-shell) :is(.border-indigo-200, .border-indigo-300, .border-violet-200, .border-violet-300, .border-purple-200, .border-purple-300):not([class*="dark:border-"]) { border-color: color-mix(in srgb, #8b5cf6 34%, transparent); }
+}
+
+/* Cambio de tema: fundido corto y uniforme, sin barridos ni clip-paths. */
+html.theme-transitioning,
+html.theme-transitioning * {
+  transition: background-color 180ms ease-out, color 180ms ease-out, border-color 180ms ease-out !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  html.theme-transitioning, html.theme-transitioning * { transition: none !important; }
+}
+
+/* Notificaciones de error: el detalle debe leerse completo y con buen contraste. */
+[data-sonner-toast] [data-description] {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  opacity: 0.95;
+}
+
+@media (max-width: 639px) {
+  [data-sonner-toaster] {
+    --width: min(92vw, 380px);
+  }
+}
