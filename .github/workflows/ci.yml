@@ -1,0 +1,92 @@
+# Integración continua: instala desde lockfile, prueba, construye y audita
+# dependencias en cada pull request y en cada push a main.
+# Un paso fallido marca el PR en rojo y (con la protección de main) bloquea el merge.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend (npm)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependencias (lockfile)
+        run: npm ci --no-audit --no-fund
+
+      # TEMPORAL: --passWithNoTests mientras no haya pruebas de frontend.
+      # Se quita en la etapa 3 (feat/frontend-base). Ver docs/pendientes.md PEN-10.
+      - name: Pruebas (Vitest)
+        run: npm test -- --passWithNoTests
+
+      # TEMPORAL: el build se salta mientras no exista index.html (etapa 3).
+      - name: Build (Vite)
+        run: |
+          if [ -f index.html ]; then
+            npm run build
+          else
+            echo "::notice::Sin index.html todavía: build omitido hasta la etapa 3."
+          fi
+
+      # Bloquea solo vulnerabilidades críticas en dependencias de producción.
+      # Las altas y moderadas conocidas están registradas en docs/pendientes.md (PEN-09).
+      - name: Auditoría npm (bloqueante, producción, críticas)
+        run: npm audit --omit=dev --audit-level=critical
+
+      - name: Auditoría npm (informe completo, no bloqueante)
+        if: always()
+        continue-on-error: true
+        run: npm audit
+
+  backend:
+    name: Backend (Python)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements-dev.txt
+
+      # TEMPORAL: pytest sale con código 5 cuando no hay pruebas. Se acepta solo
+      # ese código hasta la etapa 2 (feat/backend-nucleo). Ver PEN-10.
+      - name: Pruebas (pytest)
+        run: |
+          set +e
+          python -m pytest
+          code=$?
+          if [ "$code" -eq 5 ]; then
+            echo "::notice::Todavía no hay pruebas de backend (pytest código 5)."
+            exit 0
+          fi
+          exit $code
+
+      - name: Auditoría de dependencias Python (pip-audit)
+        run: |
+          pip install pip-audit
+          pip-audit -r backend/requirements-dev.txt
