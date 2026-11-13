@@ -33,9 +33,16 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
   soporte del propietario.
 - Scripts para crear el SUPERADMIN y hacer copias de seguridad.
 - Pruebas de backend: autenticación y seguridad, núcleo del negocio y soporte.
+- Frontend base (React + Vite): estilos, componentes de interfaz, contextos de
+  sesión, negocio, tema y diseño, permisos por rol y ruta, cliente de la API,
+  marco persistente con menú, landing, descargas, login, registro,
+  configuración inicial, dashboard con pronóstico de ingresos y riesgo de
+  productos, configuración, usuarios y roles, bitácora y pantalla de negocio
+  suspendido con soporte.
+- Pruebas de frontend (Vitest): 15 archivos.
 
 ### Changed
-- El CI exige que pasen las pruebas de backend (ya no acepta una suite vacía).
+- El CI exige que pasen las pruebas de backend y de frontend y que compile el build.
 
 ### Security
 - Contraseñas con PBKDF2-HMAC-SHA256 (310.000 iteraciones y sal por usuario);

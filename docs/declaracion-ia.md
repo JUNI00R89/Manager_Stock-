@@ -42,3 +42,13 @@ el alcance, revisa y mezcla cada pull request en GitHub.
 | Validación humana | |
 | Limitaciones | |
 | Responsabilidad | Frank Junior Benítez Mosquera (backend núcleo); Fabián Marín Montoya (seguridad y soporte) |
+
+### Etapa 3 — `feat/frontend-base`
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Cálculo de los archivos que necesitan las páginas de la etapa (imports transitivos); revisión de los archivos buscando URLs, credenciales, HTML inyectado y restos de Figma, y lectura de contextos, permisos, shell y rutas; copia sin cambios; recorte de `routes.tsx` a las páginas portadas; verificación en el navegador integrado con backend y Vite locales; quitar del CI las excepciones de frontend; documentación. |
+| Partes afectadas | Copiados sin cambios: `index.html`, `src/main.tsx`, `src/styles/*` (sin `globals.css`, que no se usaba), `src/test/setup.ts`, `src/app/App.tsx`, `src/app/components/{AppShell,Layout,AppErrorBoundary,ConfirmActionDialog,SupportCenter}.tsx`, `src/app/components/{ui,motion,dashboard}/*`, `src/app/context/*`, `src/app/security/*`, `src/app/services/{dataService,desktop}.ts`, `src/app/utils/{errors,notifications,restaurantFormat,types,productImage,commercialScience,productRisk,revenueForecast}.ts`, páginas `LandingPage`, `Downloads`, `Login`, `Register`, `BusinessSetup`, `SuspendedBusiness`, `Dashboard`, `Settings`, `UsersRoles`, `ActivityLog`, y sus pruebas. Modificado: `src/app/routes.tsx` (solo imports y rutas). También: `.github/workflows/ci.yml`, `docs/*`, `CHANGELOG.md`. |
+| Validación humana | |
+| Limitaciones | |
+| Responsabilidad | Miguel Ángel Castilla Bedoya (frontend) |
