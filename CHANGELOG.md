@@ -18,6 +18,8 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
   seguridad (`SECURITY.md`).
 - `.github/CODEOWNERS`, plantilla de pull request y plantillas de issues
   (historia, defecto y tarea técnica).
+- Estructura de `docs/` (adr, architecture, api, data, security, testing,
+  operations, evidence), matriz de evidencias y registro de pendientes.
 
 ### Removed
 - Del prototipo no pasan la app de escritorio (Electron) ni el resolvedor de
