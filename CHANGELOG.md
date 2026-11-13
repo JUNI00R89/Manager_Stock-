@@ -16,6 +16,8 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 - Este CHANGELOG.
 - Guías de colaboración (`CONTRIBUTING.md`, con equipo y roles) y de
   seguridad (`SECURITY.md`).
+- `.github/CODEOWNERS`, plantilla de pull request y plantillas de issues
+  (historia, defecto y tarea técnica).
 
 ### Removed
 - Del prototipo no pasan la app de escritorio (Electron) ni el resolvedor de

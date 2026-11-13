@@ -1,0 +1,59 @@
+# Responsables de revisión por ruta. GitHub pide automáticamente la revisión
+# del dueño cuando un PR toca sus archivos. Si varias líneas coinciden, gana la
+# ÚLTIMA. Ver la tabla de equipo en CONTRIBUTING.md.
+#
+# PENDIENTE: las líneas de Miguel Ángel Castilla Bedoya están comentadas hasta
+# tener su usuario de GitHub. Para activarlas: reemplazar @usuario-miguel por su
+# usuario y quitar el "#" inicial. Mientras tanto esas rutas quedan a cargo de
+# @JUNI00R89 por la regla general.
+
+# Regla general: líder técnico
+*                                   @JUNI00R89
+
+# Núcleo, datos, catálogo e inventario (Frank)
+/backend/core/                      @JUNI00R89
+/database/                          @JUNI00R89
+/backend/routers/catalog.py         @JUNI00R89
+/backend/services/catalog.py        @JUNI00R89
+/backend/routers/inventory*.py      @JUNI00R89
+/backend/routers/purchase_orders.py @JUNI00R89
+/backend/routers/suppliers.py       @JUNI00R89
+/backend/services/inventory.py      @JUNI00R89
+/src/app/pages/warehouse/           @JUNI00R89
+/src/app/pages/inventory/           @JUNI00R89
+/docs/                              @JUNI00R89
+
+# Ventas, caja, suscripciones y plataforma (Fabián)
+/backend/routers/sales.py           @FABIAN-00906
+/backend/routers/cash.py            @FABIAN-00906
+/backend/services/sales.py          @FABIAN-00906
+/backend/services/cash.py           @FABIAN-00906
+/backend/routers/subscriptions.py   @FABIAN-00906
+/backend/services/subscriptions.py  @FABIAN-00906
+/backend/routers/platform.py        @FABIAN-00906
+/backend/routers/support.py         @FABIAN-00906
+/backend/services/support.py        @FABIAN-00906
+
+# Frontend base, restaurante, hotel y servicios (Miguel) — PENDIENTE usuario
+# /src/app/components/              @usuario-miguel
+# /src/app/context/                 @usuario-miguel
+# /src/styles/                      @usuario-miguel
+# /src/app/pages/restaurant/        @usuario-miguel
+# /src/app/pages/hotel/             @usuario-miguel
+# /src/app/pages/services/          @usuario-miguel
+# /backend/routers/orders.py        @usuario-miguel
+# /backend/routers/tables.py        @usuario-miguel
+# /backend/routers/recipes.py       @usuario-miguel
+# /backend/routers/hotel.py         @usuario-miguel
+# /backend/routers/services.py      @usuario-miguel
+# /functions/                       @usuario-miguel
+# /firestore.rules                  @usuario-miguel
+
+# Gobierno, CI y seguridad (al final para que gane sobre las reglas anteriores)
+/.github/                           @JUNI00R89 @FABIAN-00906
+/.github/workflows/                 @FABIAN-00906
+/SECURITY.md                        @FABIAN-00906
+/backend/core/security.py           @FABIAN-00906 @JUNI00R89
+/backend/core/middleware.py         @FABIAN-00906 @JUNI00R89
+/backend/core/rate_limit.py         @FABIAN-00906 @JUNI00R89
+/backend/tests/                     @FABIAN-00906 @JUNI00R89
