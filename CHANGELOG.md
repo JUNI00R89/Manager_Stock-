@@ -17,6 +17,7 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 - Guías de colaboración (`CONTRIBUTING.md`, con equipo y roles) y de
   seguridad (`SECURITY.md`).
 - Código de conducta (`CODE_OF_CONDUCT.md`).
+- Sección «Autores» en el README.
 - `.github/CODEOWNERS`, plantilla de pull request y plantillas de issues
   (historia, defecto y tarea técnica).
 - Estructura de `docs/` (adr, architecture, api, data, security, testing,
@@ -48,6 +49,8 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
   referencias de pago únicas).
 
 ### Changed
+- `CODEOWNERS` asigna a Miguel Ángel Castilla Bedoya (`@Macabe-ai`) las
+  rutas de frontend base, restaurante, hotel y servicios.
 - El CI exige que pasen las pruebas de backend y de frontend y que compile el build.
 
 ### Security

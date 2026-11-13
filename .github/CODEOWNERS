@@ -2,10 +2,8 @@
 # del dueño cuando un PR toca sus archivos. Si varias líneas coinciden, gana la
 # ÚLTIMA. Ver la tabla de equipo en CONTRIBUTING.md.
 #
-# PENDIENTE: las líneas de Miguel Ángel Castilla Bedoya están comentadas hasta
-# tener su usuario de GitHub. Para activarlas: reemplazar @usuario-miguel por su
-# usuario y quitar el "#" inicial. Mientras tanto esas rutas quedan a cargo de
-# @JUNI00R89 por la regla general.
+# Un dueño debe ser colaborador del repositorio con permiso de escritura para
+# que GitHub le pida la revisión.
 
 # Regla general: líder técnico
 *                                   @JUNI00R89
@@ -34,20 +32,20 @@
 /backend/routers/support.py         @FABIAN-00906
 /backend/services/support.py        @FABIAN-00906
 
-# Frontend base, restaurante, hotel y servicios (Miguel) — PENDIENTE usuario
-# /src/app/components/              @usuario-miguel
-# /src/app/context/                 @usuario-miguel
-# /src/styles/                      @usuario-miguel
-# /src/app/pages/restaurant/        @usuario-miguel
-# /src/app/pages/hotel/             @usuario-miguel
-# /src/app/pages/services/          @usuario-miguel
-# /backend/routers/orders.py        @usuario-miguel
-# /backend/routers/tables.py        @usuario-miguel
-# /backend/routers/recipes.py       @usuario-miguel
-# /backend/routers/hotel.py         @usuario-miguel
-# /backend/routers/services.py      @usuario-miguel
-# /functions/                       @usuario-miguel
-# /firestore.rules                  @usuario-miguel
+# Frontend base, restaurante, hotel y servicios (Miguel)
+/src/app/components/                @Macabe-ai
+/src/app/context/                   @Macabe-ai
+/src/styles/                        @Macabe-ai
+/src/app/pages/restaurant/          @Macabe-ai
+/src/app/pages/hotel/               @Macabe-ai
+/src/app/pages/services/            @Macabe-ai
+/backend/routers/orders.py          @Macabe-ai
+/backend/routers/tables.py          @Macabe-ai
+/backend/routers/recipes.py         @Macabe-ai
+/backend/routers/hotel.py           @Macabe-ai
+/backend/routers/services.py        @Macabe-ai
+/functions/                         @Macabe-ai
+/firestore.rules                    @Macabe-ai
 
 # Gobierno, CI y seguridad (al final para que gane sobre las reglas anteriores)
 /.github/                           @JUNI00R89 @FABIAN-00906

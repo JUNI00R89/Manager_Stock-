@@ -10,7 +10,7 @@ Al participar se acepta el [código de conducta](CODE_OF_CONDUCT.md).
 |---|---|---|---|
 | Frank Junior Benítez Mosquera | [@JUNI00R89](https://github.com/JUNI00R89) | Líder técnico / dueño del repositorio | Estructura, backend núcleo, catálogo, inventario, cierre y release |
 | Fabián Marín Montoya | [@FABIAN-00906](https://github.com/FABIAN-00906) | Responsable de calidad y seguridad | CI, pruebas, seguridad, ventas y caja, suscripciones, plataforma |
-| Miguel Ángel Castilla Bedoya |Macabe-ai(https://github.com/Macabe-ai) | Representante del equipo / frontend | Shell del frontend, restaurante, hotel, servicios, manual de usuario |
+| Miguel Ángel Castilla Bedoya | [@Macabe-ai](https://github.com/Macabe-ai) | Representante del equipo / frontend | Shell del frontend, restaurante, hotel, servicios, manual de usuario |
 
 Las rutas de cada responsable están en [`.github/CODEOWNERS`](.github/CODEOWNERS)
 y el orden de construcción en [`docs/plan-etapas.md`](docs/plan-etapas.md).
