@@ -21,3 +21,14 @@ y en cada push a `main`, en Ubuntu con Node 24 y Python 3.13:
 
 Las pruebas de navegador (`*_browser.py`) y las de Firebase no corren en el CI
 (ver `docs/pendientes.md`).
+
+## Pruebas del backend por módulo
+
+Cada `test_*.py` es un script que usa su propia base SQLite temporal;
+`backend/tests/conftest.py` los ejecuta con pytest, cada uno en su proceso.
+
+| Archivo | Cubre | Etapa |
+|---|---|---|
+| `test_auth_security.py` | Límites de login y registro, concurrencia, CORS, purga de sesiones | 2 |
+| `test_business_core.py` | Configuración, dashboard, bitácora, empleados, roles, permisos, cambio de tipo, logout | 2 |
+| `test_support_owner.py` | Negocio suspendido, caso y mensajes de soporte | 2 |

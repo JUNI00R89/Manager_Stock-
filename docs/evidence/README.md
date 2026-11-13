@@ -6,6 +6,10 @@ prueba), ADR-### (decisión), DEP-## (despliegue).
 
 | ID | Requisito / elemento trazado | Prueba / evidencia | Commit / PR | Responsable del módulo | Estado |
 |---|---|---|---|---|---|
-| EV-001 | Gobierno del repositorio (guía ADSO §3, §6, §7) | Revisión del PR de la etapa 0: archivos raíz, CODEOWNERS y plantillas | Rama `chore/base-repo` | Frank Junior Benítez Mosquera | En revisión |
-| EV-002 | Decisiones técnicas documentadas (guía §9.1, verificación 14) | ADR-001 y ADR-002 en `docs/adr/` | Rama `chore/base-repo` | Frank Junior Benítez Mosquera | En revisión |
-| EV-003 | CI/CD: instalación desde lockfile, pruebas, build y auditoría de dependencias (guía §12) | Ejecución del workflow `CI` en el PR de la etapa 1 (pestaña Actions) | Rama `ci/pipeline` | Fabián Marín Montoya | En revisión |
+| EV-001 | Gobierno del repositorio (guía ADSO §3, §6, §7) | Revisión del PR de la etapa 0: archivos raíz, CODEOWNERS y plantillas | PR #1 | Frank Junior Benítez Mosquera | Aceptada |
+| EV-002 | Decisiones técnicas documentadas (guía §9.1, verificación 14) | ADR-001 y ADR-002 en `docs/adr/` | PR #1 | Frank Junior Benítez Mosquera | Aceptada |
+| EV-003 | CI/CD: instalación desde lockfile, pruebas, build y auditoría de dependencias (guía §12) | Ejecución del workflow `CI` en el PR de la etapa 1 (pestaña Actions) | PR #2 | Fabián Marín Montoya | Aceptada |
+| EV-004 | Autenticación segura: registro, login, límites contra fuerza bruta, CORS solo loopback, purga de sesiones vencidas | `backend/tests/test_auth_security.py` | Commit `e2acb1c` (rama `feat/backend-nucleo`) | Frank Junior Benítez Mosquera | En revisión |
+| EV-005 | Configuración del negocio, dashboard, bitácora, empleados, roles personalizados, permisos por rol y cambio de tipo de negocio | `backend/tests/test_business_core.py` | Commit `be6792e` | Frank Junior Benítez Mosquera | En revisión |
+| EV-006 | Negocio suspendido y soporte del propietario | `backend/tests/test_support_owner.py` | Commit `a75c2c7` | Fabián Marín Montoya | En revisión |
+| EV-007 | Esquema reproducible desde cero (guía §15, verificación 8) | `init_database()` dos veces sobre base vacía (48 tablas, idempotente) y ADR-003 | Commit `63772fe` | Frank Junior Benítez Mosquera | En revisión |

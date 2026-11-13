@@ -25,8 +25,25 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 - Integración continua con GitHub Actions (`.github/workflows/ci.yml`):
   `npm ci`, Vitest, build de Vite, `pip install`, pytest, `npm audit` y
   `pip-audit` en cada pull request y en cada push a `main`.
+- Base de datos SQLite con el esquema completo y migraciones idempotentes al
+  arrancar (ADR-003).
+- Backend núcleo (FastAPI): registro, inicio y cierre de sesión, salud de la
+  API, dashboard, bitácora, configuración del negocio con cambio de tipo
+  recuperable por 15 días, empleados, roles personalizados, suspensión y
+  soporte del propietario.
+- Scripts para crear el SUPERADMIN y hacer copias de seguridad.
+- Pruebas de backend: autenticación y seguridad, núcleo del negocio y soporte.
+
+### Changed
+- El CI exige que pasen las pruebas de backend (ya no acepta una suite vacía).
 
 ### Security
+- Contraseñas con PBKDF2-HMAC-SHA256 (310.000 iteraciones y sal por usuario);
+  sesiones Bearer de 12 horas guardadas como hash del token.
+- Límite de intentos de login por correo y por IP, y de registros por IP.
+- CORS limitado a loopback; red local solo con `MANAGER_STOCK_ALLOW_LAN=1`.
+- Middleware que autoriza cada petición por rol base, rol personalizado,
+  módulo habilitado y estado del negocio.
 - Auditoría de dependencias en el CI: bloquea vulnerabilidades críticas de
   producción en npm y cualquier vulnerabilidad conocida en Python. Las
   vulnerabilidades heredadas del prototipo quedan registradas (PEN-09).

@@ -24,8 +24,8 @@ El orden se ajustó después de analizar las dependencias del prototipo:
 | Etapa | Rama | Contenido | Abre el PR | Revisa | Depende de | Estado |
 |---|---|---|---|---|---|---|
 | 0 | `chore/base-repo` | Repositorio, configuración base, licencia, CHANGELOG, CONTRIBUTING, SECURITY, CODEOWNERS, plantillas, `docs/`, ADR-001 y ADR-002 | Frank | Fabián | — | Cerrada (PR #1) |
-| 1 | `ci/pipeline` | GitHub Actions: `npm ci`, `npm test`, `npm run build`, `pip install`, `pytest`, `npm audit`, `pip-audit` | Fabián | Frank | 0 | En curso |
-| 2 | `feat/backend-nucleo` | Esquema de BD, configuración, seguridad, sesiones, middleware de permisos, límites de intentos, CORS; routers auth, negocio, sistema y soporte; script de SUPERADMIN y respaldo; pruebas de autenticación | Frank | Fabián | 1 | Pendiente |
+| 1 | `ci/pipeline` | GitHub Actions: `npm ci`, `npm test`, `npm run build`, `pip install`, `pytest`, `npm audit`, `pip-audit` | Fabián | Frank | 0 | Cerrada (PR #2) |
+| 2 | `feat/backend-nucleo` | Esquema de BD, configuración, seguridad, sesiones, middleware de permisos, límites de intentos, CORS; routers auth, negocio, sistema y soporte; script de SUPERADMIN y respaldo; pruebas de autenticación, negocio y soporte | Frank | Fabián | 1 | En curso |
 | 3 | `feat/frontend-base` | Shell, layout, componentes `ui`, contextos, permisos, servicio de datos, login, registro, configuración del negocio, usuarios y roles, bitácora, suspensión y soporte, landing | Miguel | Frank | 2 | Pendiente |
 | 4 | `feat/suscripciones` | Planes, límites, pagos verificados y página de suscripción + pruebas | Fabián | Frank | 2, 3 | Pendiente |
 | 5 | `feat/catalogo` | Productos, categorías, imágenes, importar Excel, SKU automático + pruebas | Frank | Miguel | 4 | Pendiente |

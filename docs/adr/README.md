@@ -8,3 +8,4 @@ Rechazado), contexto, opciones, decisión, consecuencias y trazabilidad.
 |---|---|---|
 | [ADR-001](ADR-001-stack.md) | FastAPI + SQLite en el backend y React/Vite en el frontend | Aceptado |
 | [ADR-002](ADR-002-flujo-de-ramas.md) | `main` protegida y ramas cortas por tema | Aceptado |
+| [ADR-003](ADR-003-esquema-desde-codigo.md) | Esquema creado desde código con migraciones idempotentes al arrancar | Aceptado |
