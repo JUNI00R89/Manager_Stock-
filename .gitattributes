@@ -1,0 +1,8 @@
+# Normaliza los finales de línea para que Windows y el CI (Linux) vean lo mismo.
+* text=auto
+
+*.bat text eol=crlf
+*.png binary
+*.jpg binary
+*.ico binary
+*.xlsx binary
