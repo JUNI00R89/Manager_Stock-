@@ -21,6 +21,7 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 - Estructura de `docs/` (adr, architecture, api, data, security, testing,
   operations, evidence), matriz de evidencias y registro de pendientes.
 - Plan de etapas (`docs/plan-etapas.md`) y declaración de uso de IA.
+- ADR-001 (stack FastAPI + SQLite + React/Vite) y ADR-002 (flujo de ramas).
 
 ### Removed
 - Del prototipo no pasan la app de escritorio (Electron) ni el resolvedor de
