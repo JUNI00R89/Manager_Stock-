@@ -22,3 +22,13 @@ el alcance, revisa y mezcla cada pull request en GitHub.
 | Validación humana | |
 | Limitaciones | |
 | Responsabilidad | Frank Junior Benítez Mosquera (líder técnico) |
+
+### Etapa 1 — `ci/pipeline`
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Redacción del workflow de GitHub Actions; ejecución local de `npm ci`, Vitest, pytest, `npm audit` y `pip-audit` para comprobar los pasos; registro de las vulnerabilidades encontradas. |
+| Partes afectadas | `.github/workflows/ci.yml`, `docs/testing/README.md`, `docs/pendientes.md`, `docs/evidence/README.md`, `docs/plan-etapas.md`, `CHANGELOG.md`. |
+| Validación humana | |
+| Limitaciones | |
+| Responsabilidad | Fabián Marín Montoya (responsable de calidad y seguridad) |
