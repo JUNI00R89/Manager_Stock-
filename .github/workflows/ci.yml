@@ -31,19 +31,11 @@ jobs:
       - name: Instalar dependencias (lockfile)
         run: npm ci --no-audit --no-fund
 
-      # TEMPORAL: --passWithNoTests mientras no haya pruebas de frontend.
-      # Se quita en la etapa 3 (feat/frontend-base). Ver docs/pendientes.md PEN-10.
       - name: Pruebas (Vitest)
-        run: npm test -- --passWithNoTests
+        run: npm test
 
-      # TEMPORAL: el build se salta mientras no exista index.html (etapa 3).
       - name: Build (Vite)
-        run: |
-          if [ -f index.html ]; then
-            npm run build
-          else
-            echo "::notice::Sin index.html todavía: build omitido hasta la etapa 3."
-          fi
+        run: npm run build
 
       # Bloquea solo vulnerabilidades críticas en dependencias de producción.
       # Las altas y moderadas conocidas están registradas en docs/pendientes.md (PEN-09).
