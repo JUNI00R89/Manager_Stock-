@@ -26,8 +26,8 @@ El orden se ajustó después de analizar las dependencias del prototipo:
 | 0 | `chore/base-repo` | Repositorio, configuración base, licencia, CHANGELOG, CONTRIBUTING, SECURITY, CODEOWNERS, plantillas, `docs/`, ADR-001 y ADR-002 | Frank | Fabián | — | Cerrada (PR #1) |
 | 1 | `ci/pipeline` | GitHub Actions: `npm ci`, `npm test`, `npm run build`, `pip install`, `pytest`, `npm audit`, `pip-audit` | Fabián | Frank | 0 | Cerrada (PR #2) |
 | 2 | `feat/backend-nucleo` | Esquema de BD, configuración, seguridad, sesiones, middleware de permisos, límites de intentos, CORS; routers auth, negocio, sistema y soporte; script de SUPERADMIN y respaldo; pruebas de autenticación, negocio y soporte | Frank | Fabián | 1 | Cerrada (PR #3) |
-| 3 | `feat/frontend-base` | Shell, layout, componentes `ui`, contextos, permisos, servicio de datos, login, registro, configuración del negocio, usuarios y roles, bitácora, suspensión y soporte, landing, dashboard | Miguel | Frank | 2 | En curso |
-| 4 | `feat/suscripciones` | Planes, límites, pagos verificados y página de suscripción + pruebas | Fabián | Frank | 2, 3 | Pendiente |
+| 3 | `feat/frontend-base` | Shell, layout, componentes `ui`, contextos, permisos, servicio de datos, login, registro, configuración del negocio, usuarios y roles, bitácora, suspensión y soporte, landing, dashboard | Miguel | Frank | 2 | Cerrada (PR #4) |
+| 4 | `feat/suscripciones` | Planes, límites, pagos verificados y página de suscripción + pruebas | Fabián | Frank | 2, 3 | En curso |
 | 5 | `feat/catalogo` | Productos, categorías, imágenes, importar Excel, SKU automático + pruebas | Frank | Miguel | 4 | Pendiente |
 | 6 | `feat/ventas-caja` | Ventas, POS, caja, checkout, dashboard, reportes y alertas + pruebas | Fabián | Miguel | 5 | Pendiente |
 | 7 | `feat/inventario-bodega` | Inventario, bodega, movimientos, proveedores, órdenes de compra, conteos y traslados + pruebas | Frank | Fabián | 5 | Pendiente |

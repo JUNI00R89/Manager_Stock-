@@ -40,6 +40,11 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
   productos, configuración, usuarios y roles, bitácora y pantalla de negocio
   suspendido con soporte.
 - Pruebas de frontend (Vitest): 15 archivos.
+- Suscripciones: planes Gratis, Emprendedor, Negocio y Empresarial con límites
+  de usuarios y productos, solicitud de plan por el propietario, página de
+  suscripción con pago opcional por link de Mercado Pago, y verificación,
+  renovación mensual y cancelación por el SUPERADMIN (30 días por cobro y
+  referencias de pago únicas).
 
 ### Changed
 - El CI exige que pasen las pruebas de backend y de frontend y que compile el build.
@@ -49,6 +54,8 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
   sesiones Bearer de 12 horas guardadas como hash del token.
 - Límite de intentos de login por correo y por IP, y de registros por IP.
 - CORS limitado a loopback; red local solo con `MANAGER_STOCK_ALLOW_LAN=1`.
+- Los links de pago de las suscripciones solo se aceptan si son `https://`,
+  tanto en la API como en la página.
 - Middleware que autoriza cada petición por rol base, rol personalizado,
   módulo habilitado y estado del negocio.
 - Auditoría de dependencias en el CI: bloquea vulnerabilidades críticas de

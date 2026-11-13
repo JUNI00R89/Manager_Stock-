@@ -52,3 +52,13 @@ el alcance, revisa y mezcla cada pull request en GitHub.
 | Validación humana | |
 | Limitaciones | |
 | Responsabilidad | Miguel Ángel Castilla Bedoya (frontend) |
+
+### Etapa 4 — `feat/suscripciones`
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Lectura del router, la prueba y la página de suscripciones del prototipo; copia sin cambios; registro del router en `backend/main.py` y de la ruta en `routes.tsx`; verificación en el navegador integrado (planes en la landing y solicitud de plan); documentación. |
+| Partes afectadas | Copiados sin cambios: `backend/routers/subscriptions.py`, `backend/tests/test_subscriptions.py`, `src/app/pages/Subscription.tsx`, `src/app/pages/Subscription.test.ts`. Modificados: `backend/main.py` y `src/app/routes.tsx` (solo registro). También: `docs/*`, `CHANGELOG.md`. |
+| Validación humana | |
+| Limitaciones | |
+| Responsabilidad | Fabián Marín Montoya (suscripciones) |
