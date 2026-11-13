@@ -32,3 +32,13 @@ el alcance, revisa y mezcla cada pull request en GitHub.
 | Validación humana | |
 | Limitaciones | |
 | Responsabilidad | Fabián Marín Montoya (responsable de calidad y seguridad) |
+
+### Etapa 2 — `feat/backend-nucleo`
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Lectura del núcleo del prototipo y copia sin cambios; recorte de la lista de routers de `backend/main.py` a los ya portados; redacción de dos pruebas nuevas (`test_business_core.py`, `test_support_owner.py`); ADR-003; documentación de datos, operación y pruebas; quitar del CI la excepción de pytest. |
+| Partes afectadas | Copiados sin cambios: `database/schema.sql`, `backend/__init__.py`, `backend/core/*`, `backend/schemas.py`, `backend/routers/{auth,business,support,system}.py`, `backend/services/{business_types,catalog,subscriptions,support}.py`, `backend/tests/{conftest,test_auth_security}.py`, `scripts/{create_superadmin,backup_database}.py`. Modificado: `backend/main.py` (solo la lista de routers). Nuevos: `backend/tests/test_business_core.py`, `backend/tests/test_support_owner.py`, `docs/adr/ADR-003-esquema-desde-codigo.md`, `docs/*`, `.github/workflows/ci.yml`. |
+| Validación humana | |
+| Limitaciones | |
+| Responsabilidad | Frank Junior Benítez Mosquera (backend núcleo); Fabián Marín Montoya (seguridad y soporte) |
