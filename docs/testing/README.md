@@ -32,3 +32,26 @@ Cada `test_*.py` es un script que usa su propia base SQLite temporal;
 | `test_auth_security.py` | Límites de login y registro, concurrencia, CORS, purga de sesiones | 2 |
 | `test_business_core.py` | Configuración, dashboard, bitácora, empleados, roles, permisos, cambio de tipo, logout | 2 |
 | `test_support_owner.py` | Negocio suspendido, caso y mensajes de soporte | 2 |
+
+## Pruebas del frontend
+
+Vitest con jsdom (`src/**/*.test.ts(x)`), configuración en `vitest.config.ts`
+y `src/test/setup.ts`.
+
+| Archivo | Cubre | Etapa |
+|---|---|---|
+| `components/ui/{badge,button}.test.tsx` | Componentes base | 3 |
+| `context/DesignModeContext.test.tsx` | Cambio de diseño editorial/clásico | 3 |
+| `security/permissions.test.ts` | Acceso a rutas por rol, módulo y permisos | 3 |
+| `services/dataService.test.ts` | Cliente de la API y mensajes de error | 3 |
+| `services/desktopSubscriptions.test.ts` | Suscripciones en modo escritorio | 3 |
+| `pages/BusinessSetup.test.tsx` | Asistente de configuración inicial | 3 |
+| `pages/secureContext.test.ts` | Ninguna página usa `crypto.randomUUID()` directo (red local sin HTTPS) | 3 |
+| `utils/*.test.ts` | Errores, notificaciones, formato COP, imágenes, pronóstico de ingresos, riesgo de productos | 3 |
+
+## Verificación manual de la etapa 3
+
+Backend (`uvicorn`, base temporal) y Vite en local. Recorrido: registro →
+configuración inicial → dashboard → configuración → usuarios y roles →
+bitácora → ruta no portada (404) → cierre e inicio de sesión. Resultado: todo
+funciona; el dashboard muestra el aviso de PEN-14.
