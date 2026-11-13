@@ -27,6 +27,7 @@ from backend.core.security import hash_password, purge_expired_sessions
 # Cada etapa del plan (docs/plan-etapas.md) agrega aquí los routers de su módulo.
 from backend.routers import (
     auth,
+    business,
     system,
 )
 from backend.services.business_types import process_due_type_transitions
@@ -94,6 +95,6 @@ app.middleware("http")(authenticate_and_authorize)
 # system, catalog, sales, suppliers, inventory, purchase_orders, inventory_counts,
 # inventory_transfers, inventory_reports, cash, hotel, services, orders, tables, recipes.
 for module in (
-    auth, system,
+    auth, business, system,
 ):
     app.include_router(module.router)
