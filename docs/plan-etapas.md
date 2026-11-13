@@ -16,6 +16,11 @@ El orden se ajustó después de analizar las dependencias del prototipo:
   `permissions.ts` crecen en cada etapa con las líneas del módulo que entra,
   para que cada commit compile.
 
+> **Modo temporal (desde 2026-11-13):** mientras no estén los colaboradores,
+> Frank abre y mezcla todos los PR desde su cuenta. Las columnas "Abre el PR"
+> y "Revisa" indican el responsable del módulo, que valida el trabajo y queda
+> nombrado en el comentario de autorrevisión del PR (ver `CONTRIBUTING.md`).
+
 | Etapa | Rama | Contenido | Abre el PR | Revisa | Depende de | Estado |
 |---|---|---|---|---|---|---|
 | 0 | `chore/base-repo` | Repositorio, configuración base, licencia, CHANGELOG, CONTRIBUTING, SECURITY, CODEOWNERS, plantillas, `docs/`, ADR-001 y ADR-002 | Frank | Fabián | — | En curso |

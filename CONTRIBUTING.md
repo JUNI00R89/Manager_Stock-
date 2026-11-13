@@ -82,6 +82,27 @@ Si una prueba falla, no se hace commit: se corrige o se explica en el PR.
    la aprobación.
 4. Cada PR actualiza, si aplica: `CHANGELOG.md` ([Unreleased]),
    `docs/evidence/README.md`, ADR nuevos y `docs/declaracion-ia.md`.
+5. Se mezcla con **"Create a merge commit"** (no squash), para conservar los
+   commits pequeños y su trazabilidad, y luego se borra la rama.
+
+### Modo temporal: una sola cuenta
+
+Mientras Fabián y Miguel no estén como colaboradores, Frank (@JUNI00R89)
+abre y mezcla todos los PR desde su cuenta. Para no perder las buenas
+prácticas:
+
+- Todo cambio sigue entrando por rama y PR; nunca push directo a `main`.
+- La protección de `main` exige PR y, desde la etapa 1, CI en verde. La
+  aprobación obligatoria se deja en 0 porque GitHub no deja aprobar el PR
+  propio; vuelve a 1 cuando entren los colaboradores.
+- Antes de mezclar, Frank hace una autorrevisión en la pestaña *Files changed*
+  y deja un comentario en el PR con: checklist de la plantilla revisada,
+  comandos de prueba y resultado, y quién del equipo validó el módulo (el
+  responsable según el plan de etapas), aunque no tenga cuenta en el repo.
+- El responsable del módulo completa "Validación humana" en
+  `docs/declaracion-ia.md` para que su participación quede registrada.
+- Cuando entren los colaboradores se restablece la regla normal (1 aprobación
+  de otra persona y revisión de CODEOWNERS) y se registra en el CHANGELOG.
 
 ## Definición de listo
 
