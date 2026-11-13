@@ -1,0 +1,48 @@
+# Dependencias
+node_modules/
+.venv/
+venv/
+functions/node_modules/
+
+# Builds y reportes generados
+dist/
+build/
+release/
+coverage/
+functions/lib/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+
+# Datos locales: bases de datos, imágenes subidas y copias de seguridad
+backend/data/
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+backups/
+
+# Variables de entorno reales (solo se versiona el ejemplo)
+.env
+.env.*
+!.env.example
+
+# Firebase: caché, logs y llaves de servicio
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+serviceAccount*.json
+*-firebase-adminsdk-*.json
+
+# Logs
+*.log
+npm-debug.log*
+
+# Herramientas locales y del sistema operativo
+.claude/
+.superpowers/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
