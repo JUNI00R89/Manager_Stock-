@@ -5,6 +5,7 @@ import { canAccessPath } from './security/permissions';
 import { Login } from './pages/Login';
 import { Register } from './pages/Register';
 import { BusinessSetup } from './pages/BusinessSetup';
+import { Dashboard } from './pages/Dashboard';
 import { SuspendedBusiness } from './pages/SuspendedBusiness';
 import { LandingPage } from './pages/LandingPage';
 import { Downloads } from './pages/Downloads';
@@ -90,6 +91,7 @@ export const router = createBrowserRouter([
     element: protect(<AppShell />),
     errorElement: <RouteErrorFallback />,
     children: [
+      { path: 'dashboard', element: <Dashboard /> },
     ],
   },
   appRoute('*', <NotFound />),
