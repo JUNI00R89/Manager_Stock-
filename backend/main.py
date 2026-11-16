@@ -52,7 +52,20 @@ def run_maintenance() -> None:
 
 def prepare_database() -> None:
     """Crea/migra el esquema y ejecuta una limpieza inicial. Síncrono: lo usan también los scripts."""
+    from pathlib import Path
+    import os
+    from backend.core.config import DB_PATH
+    from backend.backups import create_backup
+    from backend.core.db import table_exists
+    with connection() as conn:
+        if table_exists(conn, 'businesses'):
+            applied = {r[0] for r in conn.execute('SELECT version FROM schema_migrations')} if table_exists(conn, 'schema_migrations') else set()
+            if any(p.name not in applied for p in (SCHEMA_PATH.parent / 'migrations').glob('*.sql')):
+                create_backup(DB_PATH, Path(os.getenv('MANAGER_STOCK_BACKUP_DIR', str(DB_PATH.parent / 'backups'))))
     init_database()
+    from backend.migrations import migrate
+    with connection() as conn:
+        migrate(conn)
     run_maintenance()
 
 
