@@ -72,16 +72,24 @@ def prepare_database() -> None:
 async def maintenance_worker() -> None:
     while True:
         await asyncio.sleep(MAINTENANCE_INTERVAL_SECONDS)
-        run_maintenance()
+        await asyncio.to_thread(run_maintenance)  # SQLite may wait up to 10 s for the lock; never block every request
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     prepare_database()
+    import os
+    from backend.core.config import DB_PATH
+    from backend.backups import backup_worker
+    backup_task = asyncio.create_task(backup_worker(DB_PATH)) if os.getenv('MANAGER_STOCK_AUTO_BACKUP', '1') != '0' else None
     task = asyncio.create_task(maintenance_worker())
     try:
         yield
     finally:
+        if backup_task:
+            backup_task.cancel()
+            try: await backup_task
+            except asyncio.CancelledError: pass
         task.cancel()
         try:
             await task
