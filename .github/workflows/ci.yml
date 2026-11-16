@@ -31,6 +31,12 @@ jobs:
       - name: Instalar dependencias (lockfile)
         run: npm ci --no-audit --no-fund
 
+      - name: Formato (Prettier)
+        run: npm run format:check
+
+      - name: Tipos (TypeScript)
+        run: npm run typecheck
+
       - name: Pruebas (Vitest)
         run: npm test
 
