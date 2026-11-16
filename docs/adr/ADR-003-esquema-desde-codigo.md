@@ -2,7 +2,7 @@
 
 | Campo | Contenido |
 |---|---|
-| Estado | Aceptado |
+| Estado | Reemplazado parcialmente por [ADR-004](ADR-004-migraciones-numeradas.md) (los cambios nuevos van como migración numerada) |
 | Fecha | 2026-11-13 |
 | Responsable | Frank Junior Benítez Mosquera |
 

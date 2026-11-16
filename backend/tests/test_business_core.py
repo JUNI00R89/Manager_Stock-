@@ -57,6 +57,8 @@ def check_plan_user_limit(client: TestClient, owner: dict) -> None:
     staff = {"name": "Cajera Uno", "email": "cajera@test.local", "password": PASSWORD, "role": "cashier"}
     blocked = client.post("/api/users", headers=owner, json=staff)
     assert blocked.status_code == 409 and "plan" in blocked.json()["detail"].lower(), blocked.text
+    # El rechazo deshace toda la transacción: la fila de suscripción se crea al consultarla.
+    assert client.get("/api/subscription", headers=owner).json()["plan"]["id"] == "free"
     with connection() as conn:
         conn.execute("UPDATE business_subscriptions SET plan_id='enterprise'")
 

@@ -41,16 +41,37 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
   productos, configuración, usuarios y roles, bitácora y pantalla de negocio
   suspendido con soporte.
 - Pruebas de frontend (Vitest): 15 archivos.
+- Migraciones SQL numeradas 001 a 008 con control de versión y checksum.
+- Copias de seguridad verificadas, automáticas cada día y antes de migrar,
+  y script de restauración.
+- PWA: manifiesto e ícono para instalar la app web.
 - Suscripciones: planes Gratis, Emprendedor, Negocio y Empresarial con límites
   de usuarios y productos, solicitud de plan por el propietario, página de
   suscripción con pago opcional por link de Mercado Pago, y verificación,
   renovación mensual y cancelación por el SUPERADMIN (30 días por cobro y
   referencias de pago únicas).
 
+### Fixed
+- Crear empleados cuenta el límite del plan en la misma transacción.
+- Referencias de pago repetidas con otro formato («mp 0202») se rechazan, y
+  renovar con una solicitud pendiente ya no la borra.
+- Las migraciones que reconstruyen tablas funcionan con SQLite 3.26 o superior.
+- Las citas cobradas se conservan al cambiar el tipo de negocio.
+
 ### Changed
+- Sincronización con el prototipo (PR #9 a #16) en lo ya portado: frontend
+  base al día (carga diferida de páginas, dashboard con ventas netas de
+  devoluciones, usuarios y roles, métricas), formato Prettier en todo el
+  frontend y el CI verifica formato y tipos.
+- El esquema nuevo se gestiona con migraciones SQL numeradas (ADR-004, que
+  reemplaza parcialmente a ADR-003).
+- Las copias de seguridad van por defecto a `backups/` junto a la base, con
+  manifiesto SHA-256.
 - El CI exige que pasen las pruebas de backend y de frontend y que compile el build.
 
 ### Security
+- Informe de hallazgos de seguridad y calidad del 15 de noviembre
+  (`docs/security/informe-hallazgos-2026-11-15.md`).
 - Contraseñas con PBKDF2-HMAC-SHA256 (310.000 iteraciones y sal por usuario);
   sesiones Bearer de 12 horas guardadas como hash del token.
 - Límite de intentos de login por correo y por IP, y de registros por IP.
