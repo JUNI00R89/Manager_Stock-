@@ -7,6 +7,8 @@ Estrategia, comandos y resultados de las pruebas automatizadas y manuales.
 | Backend (pytest) | `.venv\Scripts\python.exe -m pytest` | `backend/tests/` |
 | Frontend (Vitest) | `npm test` | `src/**/*.test.ts(x)` |
 | Build | `npm run build` | — |
+| Formato | `npm run format:check` | `src/**/*.{ts,tsx}` |
+| Tipos | `npm run typecheck` | `tsconfig.json` |
 
 ## Integración continua
 
@@ -32,6 +34,9 @@ Cada `test_*.py` es un script que usa su propia base SQLite temporal;
 | `test_auth_security.py` | Límites de login y registro, concurrencia, CORS, purga de sesiones | 2 |
 | `test_business_core.py` | Configuración, dashboard, bitácora, empleados, roles, permisos, cambio de tipo, logout | 2 |
 | `test_support_owner.py` | Negocio suspendido, caso y mensajes de soporte | 2 |
+| `test_colombia_time.py` | Las fechas se guardan en hora de Colombia | 4b |
+| `test_user_plan_limit.py` | El límite de usuarios del plan se revisa en la misma transacción | 4b |
+| `test_backup_copy.py` | Copias verificadas, en Windows, con filas huérfanas antiguas, sin enlaces duros e historial acotado | 4b |
 | `test_subscriptions.py` | Solicitud, confirmación, renovación anticipada y mensual, referencias duplicadas, vencimientos, cancelación y links de pago | 4 |
 
 ## Pruebas del frontend
@@ -47,6 +52,8 @@ y `src/test/setup.ts`.
 | `services/dataService.test.ts` | Cliente de la API y mensajes de error | 3 |
 | `services/desktopSubscriptions.test.ts` | Suscripciones en modo escritorio | 3 |
 | `pages/BusinessSetup.test.tsx` | Asistente de configuración inicial | 3 |
+| `services/desktopAccounts.test.ts` | Estado de cuenta y roles en modo escritorio | 4b |
+| `utils/restaurantStorage.test.ts` | Almacenamiento local por negocio | 4b |
 | `pages/Subscription.test.ts` | Solo se aceptan links de pago https | 4 |
 | `pages/secureContext.test.ts` | Ninguna página usa `crypto.randomUUID()` directo (red local sin HTTPS) | 3 |
 | `utils/*.test.ts` | Errores, notificaciones, formato COP, imágenes, pronóstico de ingresos, riesgo de productos | 3 |

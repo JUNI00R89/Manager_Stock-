@@ -27,7 +27,8 @@ El orden se ajustó después de analizar las dependencias del prototipo:
 | 1 | `ci/pipeline` | GitHub Actions: `npm ci`, `npm test`, `npm run build`, `pip install`, `pytest`, `npm audit`, `pip-audit` | Fabián | Frank | 0 | Cerrada (PR #2) |
 | 2 | `feat/backend-nucleo` | Esquema de BD, configuración, seguridad, sesiones, middleware de permisos, límites de intentos, CORS; routers auth, negocio, sistema y soporte; script de SUPERADMIN y respaldo; pruebas de autenticación, negocio y soporte | Frank | Fabián | 1 | Cerrada (PR #3) |
 | 3 | `feat/frontend-base` | Shell, layout, componentes `ui`, contextos, permisos, servicio de datos, login, registro, configuración del negocio, usuarios y roles, bitácora, suspensión y soporte, landing, dashboard | Miguel | Frank | 2 | Cerrada (PR #4) |
-| 4 | `feat/suscripciones` | Planes, límites, pagos verificados y página de suscripción + pruebas | Fabián | Frank | 2, 3 | En curso |
+| 4 | `feat/suscripciones` | Planes, límites, pagos verificados y página de suscripción + pruebas | Fabián | Frank | 2, 3 | Cerrada (PR #5) |
+| 4b | `chore/sincronizar-prototipo` | Traer al oficial las correcciones del prototipo (PR #9 a #16) en lo ya portado: backend, migraciones numeradas (ADR-004), respaldos automáticos, Prettier, frontend base, PWA, CI con formato y tipos; informe de hallazgos | Frank | Fabián | 4 | En curso |
 | 5 | `feat/catalogo` | Productos, categorías, imágenes, importar Excel, SKU automático + pruebas | Frank | Miguel | 4 | Pendiente |
 | 6 | `feat/ventas-caja` | Ventas, POS, caja, checkout, dashboard, reportes y alertas + pruebas | Fabián | Miguel | 5 | Pendiente |
 | 7 | `feat/inventario-bodega` | Inventario, bodega, movimientos, proveedores, órdenes de compra, conteos y traslados + pruebas | Frank | Fabián | 5 | Pendiente |
@@ -37,11 +38,23 @@ El orden se ajustó después de analizar las dependencias del prototipo:
 | 11 | `feat/plataforma` | Administración global (SUPERADMIN), soporte de plataforma, prueba de integración completa, datos de demostración | Fabián | Frank | 2–10 | Pendiente |
 | 12 | `docs/cierre` | `openapi.json` + script, README completo, ADR pendientes, 1.0.0 en CHANGELOG, matriz de evidencias completa, lanzadores de Windows | Frank | Miguel | 11 | Pendiente |
 
+## Módulos nuevos del prototipo (13–16 nov.)
+
+Se reparten en las etapas que ya existen:
+
+| Módulo | Etapa |
+|---|---|
+| Clientes, facturación (preparación fiscal), devoluciones, carritos guardados, billetes rápidos y pagos locales (Nequi, Daviplata, Bre-B) | 6 (ventas y caja) |
+| Revisión y aprobación de conteos físicos; edición de proveedores | 7 (inventario y bodega) |
+| Pantalla «Hoy» del hotel; edición de habitaciones | 9 (hotel) |
+| Agenda de profesionales, cobro de citas y edición de servicios y profesionales | 10 (servicios y citas) |
+| Scripts `.sh` para Linux | 12 (cierre) |
+
 ## Decisiones abiertas
 
 | Tema | Etapa afectada | Estado |
 |---|---|---|
-| Importar Excel y SKU automático están en ramas del prototipo sin mezclar (`feat/importar-productos`, `feat/sku-automatico`): mezclar antes o portar desde la rama | 5 | Por decidir |
+| Importar Excel y SKU automático estaban en ramas sin mezclar del prototipo | 5 | Resuelta: se mezclaron en el prototipo (PR #12); se portan desde `main` |
 | Modo escritorio en `dataService.ts`, `Layout.tsx` y `Login.tsx`: retirarlo o portarlo sin el seed | 3 | Aplazada: `desktop.ts` se porta sin cambios y sin el seed (PEN-16) |
 | `Dashboard` depende de productos, ventas y hotel: portarlo en la etapa 3 o en la 6 | 3, 6 | Decidida: etapa 3 (PEN-14) |
 | Página `/design-preview` | 3 | Decidida: no se porta |

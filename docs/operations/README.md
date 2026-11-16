@@ -28,5 +28,22 @@ La cuenta de plataforma no se crea desde el registro público:
 .venv\Scripts\python.exe scripts\backup_database.py
 ```
 
-Crea `backups/manager_stock_<fecha>.db` (copia consistente de SQLite) y copia
-las fotos subidas. La carpeta `backups/` no se versiona.
+Crea en `backend/data/backups/` (junto a la base; configurable con
+`MANAGER_STOCK_BACKUP_DIR` o `--directory`) una copia consistente y verificada
+`manager_stock_<fecha>_<id>.db`, su manifiesto `.json` con el hash SHA-256 y una
+copia de las fotos subidas. Nada de esto se versiona.
+
+Además, la API hace sola:
+
+- una copia **automática diaria** (conserva las 14 más recientes; las manuales
+  nunca se borran). Se desactiva con `MANAGER_STOCK_AUTO_BACKUP=0`;
+- una copia **antes de aplicar migraciones** pendientes (ADR-004).
+
+## Restaurar una copia
+
+```powershell
+.venv\Scripts\python.exe scripts\restore_database.py <copia.db> <ruta-nueva.db>
+```
+
+Restaura siempre en una ruta nueva (nunca sobre la base en uso) y verifica el
+hash del manifiesto. Después se apunta `MANAGER_STOCK_DB` a la ruta nueva.
