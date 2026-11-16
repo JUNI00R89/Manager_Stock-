@@ -30,7 +30,10 @@ export function resizeImage(file: File, maxSide = 400): Promise<string> {
       URL.revokeObjectURL(url);
       resolve(canvas.toDataURL('image/jpeg', 0.8));
     };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('No se pudo leer la imagen.')); };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('No se pudo leer la imagen.'));
+    };
     img.src = url;
   });
 }
@@ -54,7 +57,17 @@ export function cropDataUrl(source: string, rect: { x: number; y: number; w: num
       if (ctx) {
         ctx.fillStyle = '#ffffff'; // JPEG has no transparency
         ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(img, Math.round(x * img.width), Math.round(y * img.height), Math.round(w * img.width), Math.round(h * img.height), 0, 0, canvas.width, canvas.height);
+        ctx.drawImage(
+          img,
+          Math.round(x * img.width),
+          Math.round(y * img.height),
+          Math.round(w * img.width),
+          Math.round(h * img.height),
+          0,
+          0,
+          canvas.width,
+          canvas.height,
+        );
       }
       resolve(canvas.toDataURL('image/jpeg', 0.85));
     };
