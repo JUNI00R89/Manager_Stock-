@@ -19,3 +19,20 @@ Cada negocio tiene sus datos separados por `business_id`. Tablas del núcleo:
 `business_type_transitions`, `business_subscriptions`,
 `subscription_payments`, `support_cases`, `support_messages`, `audit_log`,
 `platform_audit`. El diccionario completo se escribe en la etapa de cierre.
+
+## Migraciones numeradas
+
+Desde la etapa 4b los cambios de esquema van en `database/migrations/NNN_*.sql`
+y los aplica `backend/migrations.py`, registrándolos en `schema_migrations`
+([ADR-004](../adr/ADR-004-migraciones-numeradas.md)).
+
+| Migración | Cambio | Módulo |
+|---|---|---|
+| 001_customers_billing | Clientes, operaciones de cliente, perfil y borradores de facturación | Ventas |
+| 002_sale_returns | Devoluciones de venta, sus líneas y pagos | Ventas |
+| 003_service_checkout | Venta asociada a la cita y líneas de servicio | Servicios |
+| 004_professional_schedule | Descanso entre citas, días libres y revisión de horario | Servicios |
+| 005_count_reviews | Idempotencia y aprobación de conteos físicos | Inventario |
+| 006_service_returns | Montos devueltos de servicios | Servicios |
+| 007_sale_request_hash | Huella del contenido de la venta (idempotencia) | Ventas |
+| 008_digital_payment_provider | Proveedor y referencia de pagos digitales | Ventas |

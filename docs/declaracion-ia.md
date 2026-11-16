@@ -62,3 +62,13 @@ el alcance, revisa y mezcla cada pull request en GitHub.
 | Validación humana | |
 | Limitaciones | |
 | Responsabilidad | Fabián Marín Montoya (suscripciones) |
+
+### Etapa 4b — `chore/sincronizar-prototipo`
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Revisión de los PR #9 a #16 del prototipo y comparación archivo por archivo con lo ya portado; copia de las versiones nuevas; unión manual de `backend/main.py` (migraciones y respaldos sin los routers de etapas futuras); ajuste de `test_business_core.py` al nuevo comportamiento transaccional; Prettier y formato; recorte de `routes.tsx` (nuevo formato con carga diferida); pasos de formato y tipos en el CI; adaptación del documento de revisión técnica como informe de hallazgos; ADR-004 y documentación. |
+| Partes afectadas | Backend: `core/{db,schema,security,middleware}.py`, `routers/{business,subscriptions,system}.py`, `services/{business_types,subscriptions}.py`, `backups.py`, `migrations.py`, `main.py`, `database/migrations/*`, `scripts/{backup,restore}_database.py`, pruebas `test_colombia_time`, `test_user_plan_limit`, `test_backup_copy`, `test_subscriptions`, `test_business_core`. Frontend: archivos ya portados de `src/`, `commerce.ts`, `SaleReturnsPanel.tsx`, `restaurantStorage.ts`, `saleMetrics.ts`, `serviceSchedule.ts`, `desktopAccounts.test.ts`, `index.html`, `public/`. Configuración: `package.json`, `package-lock.json`, `.prettierrc.json`, `.git-blame-ignore-revs`, `.env.example`, `.github/workflows/ci.yml`. Documentación: `docs/*`, `CHANGELOG.md`. |
+| Validación humana | |
+| Limitaciones | |
+| Responsabilidad | Frank Junior Benítez Mosquera (sincronización y datos); Fabián Marín Montoya (seguridad, CI e informe de hallazgos) |
