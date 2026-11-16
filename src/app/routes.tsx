@@ -1,18 +1,21 @@
+import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Navigate, useLocation, useNavigate, useRouteError } from 'react-router';
 import { useAuth } from './context/AuthContext';
 import { useBusiness } from './context/BusinessContext';
 import { canAccessPath } from './security/permissions';
-import { Login } from './pages/Login';
-import { Register } from './pages/Register';
-import { BusinessSetup } from './pages/BusinessSetup';
-import { Dashboard } from './pages/Dashboard';
-import { Subscription } from './pages/Subscription';
-import { Settings } from './pages/Settings';
-import { UsersRoles } from './pages/UsersRoles';
-import { ActivityLog } from './pages/ActivityLog';
-import { SuspendedBusiness } from './pages/SuspendedBusiness';
-import { LandingPage } from './pages/LandingPage';
-import { Downloads } from './pages/Downloads';
+const Login = lazy(() => import('./pages/Login').then(module => ({ default: module.Login })));
+const Register = lazy(() => import('./pages/Register').then(module => ({ default: module.Register })));
+const BusinessSetup = lazy(() => import('./pages/BusinessSetup').then(module => ({ default: module.BusinessSetup })));
+const Dashboard = lazy(() => import('./pages/Dashboard').then(module => ({ default: module.Dashboard })));
+const Subscription = lazy(() => import('./pages/Subscription').then(module => ({ default: module.Subscription })));
+const Settings = lazy(() => import('./pages/Settings').then(module => ({ default: module.Settings })));
+const UsersRoles = lazy(() => import('./pages/UsersRoles').then(module => ({ default: module.UsersRoles })));
+const ActivityLog = lazy(() => import('./pages/ActivityLog').then(module => ({ default: module.ActivityLog })));
+const SuspendedBusiness = lazy(() =>
+  import('./pages/SuspendedBusiness').then(module => ({ default: module.SuspendedBusiness })),
+);
+const LandingPage = lazy(() => import('./pages/LandingPage').then(module => ({ default: module.LandingPage })));
+const Downloads = lazy(() => import('./pages/Downloads').then(module => ({ default: module.Downloads })));
 import { AppShell } from './components/AppShell';
 
 function Waiting() {
@@ -144,7 +147,16 @@ function RouteErrorFallback() {
   );
 }
 
-const appRoute = (path: string, element: React.ReactNode) => ({ path, element, errorElement: <RouteErrorFallback /> });
+const loadingPage = (
+  <div role="status" className="p-8 text-muted-foreground">
+    Cargando pantalla…
+  </div>
+);
+const appRoute = (path: string, element: React.ReactNode) => ({
+  path,
+  element: <Suspense fallback={loadingPage}>{element}</Suspense>,
+  errorElement: <RouteErrorFallback />,
+});
 
 // El marco (sidebar, header, barra inferior) vive en una ruta sin path que
 // persiste durante toda la sesión: cada página sigue montando su propio <Layout>,
@@ -189,7 +201,7 @@ export const router = createBrowserRouter([
       { path: 'users-roles', element: <UsersRoles /> },
       { path: 'subscription', element: <Subscription /> },
       { path: 'settings', element: <Settings /> },
-    ],
+    ].map(route => ({ ...route, element: <Suspense fallback={loadingPage}>{route.element}</Suspense> })),
   },
   appRoute('*', <NotFound />),
 ]);

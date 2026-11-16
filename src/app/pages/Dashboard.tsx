@@ -1,3 +1,4 @@
+import { saleNetTotal } from '../utils/saleMetrics';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
@@ -154,7 +155,7 @@ export function Dashboard() {
   const completed = sales.filter(s => s.status === 'completed');
   const today = colombiaDateKey();
   const todaySales = completed.filter(s => colombiaDateKey(new Date(s.date)) === today);
-  const todayRevenue = todaySales.reduce((sum, s) => sum + s.totalPrice, 0);
+  const todayRevenue = todaySales.reduce((sum, s) => sum + saleNetTotal(s), 0);
   const avgTicket = todaySales.length ? todayRevenue / todaySales.length : 0;
   const lowStock = inventoryEnabled ? products.filter(p => p.stock <= p.minStock) : [];
   const chartData = useMemo(
@@ -167,7 +168,7 @@ export function Dashboard() {
         return {
           day: `${days[date.getDay()]} ${date.getDate()}`,
           ventas: daySales.length,
-          ingresos: daySales.reduce((sum, s) => sum + s.totalPrice, 0),
+          ingresos: daySales.reduce((sum, s) => sum + saleNetTotal(s), 0),
         };
       }),
     [completed],
@@ -332,7 +333,8 @@ export function Dashboard() {
             <p className="text-sm font-semibold uppercase tracking-[.16em] text-primary">Panel de control</p>
             <h1 className="mt-1 text-3xl font-bold tracking-tight">Hola, bienvenido</h1>
             <p className="mt-1 text-muted-foreground">
-              {config?.name || 'Tu negocio'} · Resumen operativo basado en los registros guardados.
+              {config?.name || 'Tu negocio'} · Ventas por fecha original, descontadas todas sus devoluciones
+              registradas.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -353,7 +355,7 @@ export function Dashboard() {
         <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
           <Card className="min-w-0 p-5">
             <div className="flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">{posEnabled ? 'Ingresos de hoy' : 'Ventas'}</span>
+              <span className="text-sm text-muted-foreground">{posEnabled ? 'Ventas netas de hoy' : 'Ventas'}</span>
               <div className="rounded-lg bg-primary/10 p-2 text-primary">
                 <CircleDollarSign className="h-4 w-4" />
               </div>
@@ -603,7 +605,7 @@ export function Dashboard() {
                           </p>
                         </div>
                         <div className="text-right">
-                          <p className="text-sm font-bold">{money(sale.totalPrice)}</p>
+                          <p className="text-sm font-bold">{money(saleNetTotal(sale))}</p>
                           <p
                             className={`mt-1 text-[11px] ${sale.status === 'completed' ? 'text-emerald-500' : sale.status === 'cancelled' ? 'text-rose-500' : 'text-amber-500'}`}
                           >

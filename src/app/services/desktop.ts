@@ -1,3 +1,4 @@
+import { checkLocalServiceSlot, validateSchedule, type ProfessionalSchedule } from '../utils/serviceSchedule';
 /**
  * Modo escritorio 100 % local.
  *
@@ -44,6 +45,7 @@ export interface DesktopUser {
   active: boolean;
   subscription: 'basic' | 'premium';
   createdAt?: string;
+  customRoleId?: string | null;
 }
 
 export interface DesktopBusinessSeed {
@@ -122,6 +124,8 @@ const BUSINESS_USERS_PREFIX = 'manager_stock_desktop_business_users_v1';
 const ROLES_PREFIX = 'manager_stock_desktop_roles_v1';
 const CATEGORIES_PREFIX = 'manager_stock_desktop_categories_v1';
 const USER_STATUS_PREFIX = 'manager_stock_desktop_user_status_v1';
+// Role changes for seed users (the seed itself is read-only).
+const USER_ROLE_PREFIX = 'manager_stock_desktop_user_role_v1';
 const PLATFORM_STATUS_PREFIX = 'manager_stock_desktop_business_status_v1';
 const PLATFORM_BUSINESS_META_PREFIX = 'manager_stock_desktop_business_meta_v1';
 const PLATFORM_AUDIT_KEY = 'manager_stock_desktop_platform_audit_v1';
@@ -357,7 +361,26 @@ function desktopBusinessName(businessId: string, fallback = 'Mi negocio') {
   return config?.name || seedCache?.businesses?.[businessId]?.name || fallback;
 }
 
+function rolesFor(businessId: string | null): CustomRoleRecord[] {
+  if (!businessId) return [];
+  return [
+    ...(seedCache?.businesses?.[businessId]?.customRoles ?? []),
+    ...readJson<CustomRoleRecord[]>(rolesKey(businessId), []),
+  ];
+}
+
+/** The single account state used by login, me() and the admin list: seed data plus local status/role changes. */
+function effectiveUser(user: DesktopUser): DesktopUser {
+  const active = readJson<Record<string, boolean>>(USER_STATUS_PREFIX, {})[user.id];
+  const roleOverride = readJson<Record<string, { role?: DesktopUser['role']; customRoleId?: string | null }>>(
+    USER_ROLE_PREFIX,
+    {},
+  )[user.id];
+  return { ...user, ...(roleOverride ?? {}), active: active ?? user.active };
+}
+
 function toAuthUser(user: DesktopUser): AuthUser {
+  const role = user.customRoleId ? rolesFor(user.businessId).find(item => item.id === user.customRoleId) : undefined;
   return {
     id: user.id,
     email: user.email,
@@ -367,6 +390,9 @@ function toAuthUser(user: DesktopUser): AuthUser {
     active: user.active,
     businessActive: true,
     subscription: user.subscription,
+    customRoleId: role ? role.id : null,
+    customRoleName: role?.name ?? null,
+    ...(role ? { permissions: role.permissions } : {}),
   };
 }
 
@@ -435,8 +461,8 @@ function toBusinessUser(user: DesktopUser): BusinessUserRecord {
       : user.role === 'business_admin'
         ? 'business_admin'
         : 'cashier') as BusinessUserRecord['role'],
-    customRoleId: null,
-    customRoleName: null,
+    customRoleId: user.customRoleId ?? null,
+    customRoleName: rolesFor(user.businessId).find(item => item.id === user.customRoleId)?.name ?? null,
     active: user.active,
     createdAt: user.createdAt || new Date().toISOString(),
   };
@@ -461,7 +487,14 @@ function publicBusinessUser(user: DesktopUser): PlatformUserRecord {
 
 function applyUserStatus(user: BusinessUserRecord): BusinessUserRecord {
   const override = readJson<Record<string, boolean>>(USER_STATUS_PREFIX, {})[user.id];
-  return override === undefined ? user : { ...user, active: override };
+  const roleOverride = readJson<Record<string, { role?: BusinessUserRecord['role']; customRoleId?: string | null }>>(
+    USER_ROLE_PREFIX,
+    {},
+  )[user.id];
+  const merged = { ...user, ...(roleOverride ?? {}), active: override ?? user.active };
+  const customRoleName =
+    rolesFor(merged.businessId || null).find(item => item.id === merged.customRoleId)?.name ?? null;
+  return { ...merged, customRoleName };
 }
 
 function findRegisteredByBusiness(businessId: string): DesktopUser[] {
@@ -581,8 +614,9 @@ export const desktop = {
   auth: {
     async login(email: string, password: string): Promise<AuthResponse> {
       const seed = await loadDesktopSeed();
-      const candidate = allUsersWithSeed().find(user => normalizedEmail(user.email) === normalizedEmail(email));
-      if (!candidate || candidate.password !== password) throw new Error('Correo o contraseña incorrectos.');
+      const found = allUsersWithSeed().find(user => normalizedEmail(user.email) === normalizedEmail(email));
+      if (!found || found.password !== password) throw new Error('Correo o contraseña incorrectos.');
+      const candidate = effectiveUser(found);
       if (!candidate.active) throw new Error('Esta cuenta está inactiva.');
       const user = toAuthUser(candidate);
       localStorage.setItem(USER_KEY, JSON.stringify(user));
@@ -592,6 +626,12 @@ export const desktop = {
     async me(): Promise<AuthUser> {
       const user = readCurrentDesktopUser();
       if (!user) throw new Error('No hay una sesión local activa.');
+      const account = allUsersWithSeed().find(item => item.id === user.id);
+      if (account && !effectiveUser(account).active) {
+        // A user deactivated from the admin screen loses the open session too.
+        localStorage.removeItem(USER_KEY);
+        throw new Error('Esta cuenta está inactiva.');
+      }
       if (user.businessId && !localStorage.getItem(databaseKeyFor(user.businessId))) {
         const seed = await ensureSeedLoaded();
         seedDatabaseForBusiness(user.businessId, seed);
@@ -1009,6 +1049,69 @@ export const desktop = {
       writeJson(servicesKey(businessId), { ...data, professionals: [...data.professionals, created] });
       return created;
     },
+    async moveAppointment(
+      id: string,
+      input: import('./dataService').AppointmentMoveInput,
+    ): Promise<ServiceAppointmentRecord> {
+      const businessId = requireBusinessId();
+      const data = await this.data();
+      const old = data.appointments.find(a => a.id === id);
+      if (!old) throw new Error('Cita no encontrada.');
+      if (old.saleId || !['reserved', 'confirmed'].includes(old.estado))
+        throw new Error('Solo puedes mover citas pendientes sin cobrar.');
+      if (
+        old.profesionalId === input.professionalId &&
+        old.fecha === input.appointmentDate &&
+        old.horaInicio === input.startTime
+      )
+        return old;
+      if (
+        old.profesionalId !== input.expectedProfessionalId ||
+        old.fecha !== input.expectedDate ||
+        old.horaInicio !== input.expectedStartTime ||
+        old.horaFin !== input.expectedEndTime
+      )
+        throw new Error('La cita cambió. Actualiza antes de moverla.');
+      const pro = data.professionals.find(p => p.id === input.professionalId && p.active);
+      if (!pro) throw new Error('Profesional no encontrado.');
+      checkLocalServiceSlot(pro, data.appointments, input.appointmentDate, input.startTime, old.durationMinutes, id);
+      const [h, m] = input.startTime.split(':').map(Number);
+      const end = h * 60 + m + old.durationMinutes;
+      const updated = {
+        ...old,
+        profesionalId: pro.id,
+        profesionalNombre: pro.name,
+        fecha: input.appointmentDate,
+        horaInicio: input.startTime,
+        horaFin: `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`,
+      };
+      writeJson(servicesKey(businessId), {
+        ...data,
+        appointments: data.appointments.map(a => (a.id === id ? updated : a)),
+      });
+      return updated;
+    },
+    async saveSchedule(id: string, input: ProfessionalSchedule): Promise<ServiceProfessionalRecord> {
+      validateSchedule(input);
+      const businessId = requireBusinessId();
+      const data = await this.data();
+      const old = data.professionals.find(p => p.id === id);
+      if (!old || (old.scheduleRevision || 1) !== input.revision)
+        throw new Error('El horario cambió. Actualiza antes de guardarlo.');
+      const updated = {
+        ...old,
+        availability: input.availability,
+        horario: input.availability,
+        daysOff: input.daysOff,
+        bufferMinutes: input.bufferMinutes,
+        scheduleRevision: input.revision + 1,
+      };
+      writeJson(servicesKey(businessId), {
+        ...data,
+        professionals: data.professionals.map(p => (p.id === id ? updated : p)),
+      });
+      return updated;
+    },
     async createAppointment(input: {
       serviceId: string;
       professionalId: string;
@@ -1028,6 +1131,7 @@ export const desktop = {
       if (!service) throw new Error('Selecciona un servicio válido.');
       if (!professional) throw new Error('Selecciona un profesional válido.');
       const duration = service.durationMinutes || service.duracion || 30;
+      checkLocalServiceSlot(professional, data.appointments, input.appointmentDate, input.startTime, duration, '');
       const [hours, minutes] = input.startTime.split(':').map(Number);
       const end = new Date(2000, 0, 1, hours || 0, (minutes || 0) + duration);
       const endTime = `${String(end.getHours()).padStart(2, '0')}:${String(end.getMinutes()).padStart(2, '0')}`;
@@ -1077,7 +1181,11 @@ export const desktop = {
         data.professionals.find((item: ServiceProfessionalRecord) => item.id === input.professionalId) ||
         data.professionals.find((item: ServiceProfessionalRecord) => item.id === current.profesionalId);
       if (!service || !professional) throw new Error('Servicio o profesional no válido.');
-      const duration = service.durationMinutes || service.duracion || 30;
+      const sameService = service.id === current.servicioId;
+      const duration = sameService
+        ? current.durationMinutes || service.durationMinutes || service.duracion || 30
+        : service.durationMinutes || service.duracion || 30;
+      checkLocalServiceSlot(professional, data.appointments, input.appointmentDate, input.startTime, duration, id);
       const [hours, minutes] = input.startTime.split(':').map(Number);
       const end = new Date(2000, 0, 1, hours || 0, (minutes || 0) + duration);
       const endTime = `${String(end.getHours()).padStart(2, '0')}:${String(end.getMinutes()).padStart(2, '0')}`;
@@ -1095,7 +1203,7 @@ export const desktop = {
         horaFin: endTime,
         notes: input.notes || '',
         durationMinutes: duration,
-        price: service.price,
+        price: sameService ? current.price : service.price,
       };
       writeJson(servicesKey(businessId), {
         ...data,
@@ -1119,6 +1227,12 @@ export const desktop = {
       const data = await this.data();
       const current = data.appointments.find((item: ServiceAppointmentRecord) => item.id === id);
       if (!current) throw new Error('No se encontró la cita.');
+      if (current.saleId && status !== 'attended') throw new Error('La cita ya fue cobrada.');
+      if (status === 'reserved' || status === 'confirmed') {
+        const pro = data.professionals.find(p => p.id === current.profesionalId);
+        if (!pro) throw new Error('Profesional no encontrado.');
+        checkLocalServiceSlot(pro, data.appointments, current.fecha, current.horaInicio, current.durationMinutes, id);
+      }
       const updated = { ...current, estado: status };
       writeJson(servicesKey(businessId), {
         ...data,
@@ -1162,10 +1276,10 @@ export const desktop = {
         active: true,
         subscription: 'basic',
         createdAt: new Date().toISOString(),
+        customRoleId: payload.customRoleId || null,
       };
       writeRegisteredUsers([...readRegisteredUsers(), user]);
-      const created = toBusinessUser(user);
-      return { ...created, customRoleId: payload.customRoleId || null };
+      return toBusinessUser(user);
     },
     async update(
       id: string,
@@ -1179,9 +1293,10 @@ export const desktop = {
           ...target,
           role: (patch.role || target.role) as DesktopUser['role'],
           active: patch.active ?? target.active,
+          customRoleId: 'customRoleId' in patch ? (patch.customRoleId ?? null) : (target.customRoleId ?? null),
         };
         writeRegisteredUsers(registered.map(user => (user.id === id ? updated : user)));
-        return { ...toBusinessUser(updated), customRoleId: patch.customRoleId || null };
+        return toBusinessUser(updated);
       }
       if (patch.active !== undefined) {
         const statuses = readJson<Record<string, boolean>>(USER_STATUS_PREFIX, {});
@@ -1189,12 +1304,19 @@ export const desktop = {
       }
       const seeded = (seedCache?.businesses?.[businessId]?.users ?? []).find(user => user.id === id);
       if (!seeded) throw new Error('No se encontró el usuario.');
-      return {
-        ...seeded,
-        role: patch.role || seeded.role,
-        active: patch.active ?? seeded.active,
-        customRoleId: patch.customRoleId ?? seeded.customRoleId,
-      };
+      if (patch.role || 'customRoleId' in patch) {
+        const roles = readJson<Record<string, { role?: string; customRoleId?: string | null }>>(USER_ROLE_PREFIX, {});
+        const previous = roles[id] ?? {};
+        writeJson(USER_ROLE_PREFIX, {
+          ...roles,
+          [id]: {
+            ...previous,
+            ...(patch.role ? { role: patch.role } : {}),
+            ...('customRoleId' in patch ? { customRoleId: patch.customRoleId ?? null } : {}),
+          },
+        });
+      }
+      return applyUserStatus(seeded);
     },
     async roles(): Promise<CustomRoleRecord[]> {
       const businessId = requireBusinessId();

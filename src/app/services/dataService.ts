@@ -4,9 +4,27 @@ import { desktop, isDesktopMode } from './desktop';
 export type SaleStatus = 'completed' | 'pending' | 'cancelled';
 export type PaymentMethod = 'cash' | 'card' | 'digital' | 'split' | 'transfer';
 export type PaymentPartMethod = 'cash' | 'card' | 'digital' | 'transfer';
+/** Result of reading a product spreadsheet; `row` is the spreadsheet row number (header = 1). */
+export type ImportReport = {
+  toCreate: { row: number; sku: string; name: string; category: string }[];
+  skipped: { row: number; sku: string; name: string; archived?: boolean }[];
+  errors: { row: number; message: string }[];
+  newCategories: string[];
+  created: number;
+};
+export type DigitalProvider = 'nequi' | 'daviplata' | 'breb' | 'other';
+export const DIGITAL_PROVIDERS: { id: DigitalProvider; label: string }[] = [
+  { id: 'nequi', label: 'Nequi' },
+  { id: 'daviplata', label: 'Daviplata' },
+  { id: 'breb', label: 'Bre-B' },
+  { id: 'other', label: 'Otro' },
+];
 export interface PaymentPartRecord {
   method: PaymentPartMethod;
   amount: number;
+  /** Required by the server when method is 'digital'. */
+  provider?: DigitalProvider | null;
+  reference?: string;
 }
 export interface CashSessionRecord {
   openedByUserId?: string;
@@ -19,6 +37,8 @@ export interface CashSessionRecord {
   status: 'open' | 'closed';
   openedAt: string;
   closedAt?: string | null;
+  /** Sales of this till by method and digital provider (Nequi, Daviplata...). */
+  breakdown?: { method: string; provider: string | null; amount: number }[];
 }
 
 export interface SaleItemInput {
@@ -28,6 +48,7 @@ export interface SaleItemInput {
 }
 
 export interface SaleItemRecord {
+  id?: number;
   productId: string;
   productName: string;
   sku?: string;
@@ -39,6 +60,12 @@ export interface SaleItemRecord {
 }
 
 export interface SaleRecord {
+  returns?: import('../components/SaleReturnsPanel').SaleReturnRecord[];
+  returnedTotal?: number;
+  returnableServiceAmount?: number;
+  netTotal?: number;
+  customerId?: string | null;
+  customerSnapshot?: import('./commerce').Customer | null;
   id: string;
   date: string;
   status: SaleStatus;
@@ -68,6 +95,7 @@ export interface CreateSaleInput {
   appointmentIds?: string[];
   items: SaleItemInput[];
   customer?: string;
+  customerId?: string;
   paymentMethod?: PaymentMethod;
   globalDiscountPercent?: number;
   taxRate?: number;
@@ -75,6 +103,8 @@ export interface CreateSaleInput {
   idempotencyKey?: string;
   cashSessionId?: string | null;
   payments?: PaymentPartRecord[];
+  paymentProvider?: DigitalProvider | null;
+  paymentReference?: string;
 }
 
 export interface RecipeIngredientRecord {
@@ -737,7 +767,7 @@ function extractApiErrorMessage(body: any, status: number, rawBody = ''): string
   return defaultHttpErrorMessage(status);
 }
 
-async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   // La app de escritorio no levanta FastAPI: todo se resuelve con el paquete
   // local. Lanzar TypeError permite que los métodos con respaldo local lo usen.
   if (isDesktopMode()) throw new TypeError('Modo escritorio local: los datos viven en este equipo.');
@@ -1446,6 +1476,9 @@ export interface ServiceCatalogRecord {
   active: boolean;
 }
 export interface ServiceProfessionalRecord {
+  bufferMinutes?: number;
+  daysOff?: string[];
+  scheduleRevision?: number;
   id: string;
   nombre: string;
   name: string;
@@ -1457,6 +1490,7 @@ export interface ServiceProfessionalRecord {
   active: boolean;
 }
 export interface ServiceAppointmentRecord {
+  saleId?: string | null;
   id: string;
   clienteId?: string | null;
   clienteNombre: string;
@@ -1470,11 +1504,47 @@ export interface ServiceAppointmentRecord {
   horaInicio: string;
   horaFin: string;
   estado: 'reserved' | 'confirmed' | 'attended' | 'cancelled' | 'no_show';
-  saleId?: string | null;
   notes: string;
   durationMinutes: number;
   price: number;
   createdAt: string;
+}
+export interface AppointmentMoveInput {
+  professionalId: string;
+  appointmentDate: string;
+  startTime: string;
+  expectedProfessionalId: string;
+  expectedDate: string;
+  expectedStartTime: string;
+  expectedEndTime: string;
+}
+export async function moveServiceAppointment(id: string, input: AppointmentMoveInput) {
+  if (isDesktopMode()) {
+    const user = await authService.me();
+    const { canPerformAction } = await import('../security/permissions');
+    if (!canPerformAction(user, 'services.manage')) throw new Error('No tienes permiso para mover citas.');
+    const move = () => desktop.services.moveAppointment(id, input);
+    return navigator.locks ? navigator.locks.request(`service_schedule:${user.businessId}`, move) : move();
+  }
+  return api<ServiceAppointmentRecord>(`/services/appointments/${encodeURIComponent(id)}/schedule`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+}
+export async function saveProfessionalSchedule(
+  id: string,
+  input: import('../utils/serviceSchedule').ProfessionalSchedule,
+) {
+  if (isDesktopMode()) {
+    const user = await authService.me();
+    const { canPerformAction } = await import('../security/permissions');
+    if (!canPerformAction(user, 'services.manage')) throw new Error('No tienes permiso para cambiar horarios.');
+    return desktop.services.saveSchedule(id, input);
+  }
+  return api<ServiceProfessionalRecord>(`/services/professionals/${encodeURIComponent(id)}/schedule`, {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
 }
 export async function getServicesCatalog() {
   if (isDesktopMode()) return desktop.services.catalog();
@@ -1493,6 +1563,31 @@ export async function createServiceCatalogItem(input: {
 export async function getServiceProfessionals() {
   if (isDesktopMode()) return desktop.services.professionals();
   return api<ServiceProfessionalRecord[]>('/services/professionals');
+}
+// shortcut: editing needs the server; the postponed desktop/offline mode only supports create. Add desktop.* updates when that mode returns.
+export async function updateHotelRoom(
+  id: string,
+  input: Omit<HotelRoomRecord, 'id' | 'number' | 'roomNumber' | 'createdAt' | 'updatedAt'> & { roomNumber: string },
+) {
+  return api<HotelRoomRecord>(`/hotel/rooms/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(input) });
+}
+export async function updateServiceCatalogItem(
+  id: string,
+  input: { name: string; durationMinutes: number; price: number; category?: string; color?: string },
+) {
+  return api<ServiceCatalogRecord>(`/services/catalog/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
+}
+export async function updateServiceProfessional(
+  id: string,
+  input: { name: string; specialty?: string; color?: string },
+) {
+  return api<ServiceProfessionalRecord>(`/services/professionals/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
 }
 export async function createServiceProfessional(input: {
   name: string;
@@ -1977,6 +2072,8 @@ export const dataService = {
     } catch (error) {
       if (!canFallbackToLocal(error)) throw error;
       const db = readLocal();
+      // Offline there is no server to generate the code, so an empty SKU gets a local unique one.
+      if (!payload.sku.trim()) payload.sku = uniqueId('PRD');
       if (db.products.some(p => p.sku.toLowerCase() === payload.sku.trim().toLowerCase()))
         throw new Error('Ya existe un producto con ese SKU.');
       const created: Product = { ...payload, id: input.id || uniqueId('PRD') };
@@ -1996,6 +2093,18 @@ export const dataService = {
       writeLocal(db);
       return created;
     }
+  },
+  getProductImportTemplate(): Promise<{ fileName: string; dataUrl: string }> {
+    return api('/products/import/template');
+  },
+  previewProductImport(fileName: string, dataUrl: string): Promise<ImportReport> {
+    return api<ImportReport>('/products/import/preview', {
+      method: 'POST',
+      body: JSON.stringify({ fileName, dataUrl }),
+    });
+  },
+  importProducts(fileName: string, dataUrl: string): Promise<ImportReport> {
+    return api<ImportReport>('/products/import', { method: 'POST', body: JSON.stringify({ fileName, dataUrl }) });
   },
   uploadProductImage(id: string, dataUrl: string): Promise<Product> {
     return api<Product>(`/products/${encodeURIComponent(id)}/image`, {
@@ -2186,6 +2295,18 @@ export const dataService = {
       if (previous) return previous;
       if (request.orderIds?.length && request.status !== 'completed')
         throw new Error('El cobro de pedidos debe ser una venta completada.');
+      let customerSnapshot: import('./commerce').Customer | null = null;
+      if (request.customerId) {
+        const { listCustomers } = await import('./commerce');
+        // Paginate to resolve a customer independent of their position in the list.
+        for (let offset = 0; ; offset += 100) {
+          const batch = await listCustomers('', false, offset);
+          customerSnapshot = batch.find(c => c.id === request.customerId) ?? null;
+          if (customerSnapshot || batch.length < 100) break;
+        }
+        if (!customerSnapshot) throw new Error('Cliente no encontrado o inactivo.');
+        request.customer = customerSnapshot.name;
+      }
       const linkedOrders = [...new Set(request.orderIds || [])].map(id => {
         const order = db.orders.find(row => row.id === id);
         if (!order) throw new Error('Pedido no encontrado.');
@@ -2261,6 +2382,8 @@ export const dataService = {
       const total = money(taxable + tax);
       const created: SaleRecord = {
         id: `VTA-${new Date().toISOString().slice(0, 10).replaceAll('-', '')}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
+        customerId: customerSnapshot?.id,
+        customerSnapshot,
         date: new Date().toISOString(),
         status: request.status,
         customer: request.customer,
@@ -2531,6 +2654,16 @@ export const dataService = {
       if (!canFallbackToLocal(error)) throw error;
       return readLocal().suppliers;
     }
+  },
+  async updateSupplier(id: string, input: Omit<Supplier, 'id'>): Promise<Supplier> {
+    const updated = await api<Supplier>(`/suppliers/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    });
+    const db = readLocal();
+    db.suppliers = db.suppliers.map(s => (s.id === id ? updated : s));
+    writeLocal(db);
+    return updated;
   },
   async createSupplier(input: Omit<Supplier, 'id'>): Promise<Supplier> {
     try {
