@@ -59,7 +59,7 @@ Se reparten en las etapas que ya existen:
 | `Dashboard` depende de productos, ventas y hotel: portarlo en la etapa 3 o en la 6 | 3, 6 | Decidida: etapa 3 (PEN-14) |
 | Página `/design-preview` | 3 | Decidida: no se porta |
 | Lockfile de Python (PEN-01) | 1 | Por decidir |
-| Usuario de GitHub de Miguel para `CODEOWNERS` | 0 | Pendiente |
+| Usuario de GitHub de Miguel para `CODEOWNERS` | 0 | Resuelta: `@Macabe-ai` |
 
 ## Fuera del repositorio oficial
 
