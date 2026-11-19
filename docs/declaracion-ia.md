@@ -72,3 +72,29 @@ el alcance, revisa y mezcla cada pull request en GitHub.
 | Validación humana | |
 | Limitaciones | |
 | Responsabilidad | Frank Junior Benítez Mosquera (sincronización y datos); Fabián Marín Montoya (seguridad, CI e informe de hallazgos) |
+
+### Nota de autoría de las etapas 2 y 4
+
+Parte del código portado en las etapas 2 y 4 lo escribió **Fabián Marín
+Montoya** en el prototipo, aunque en el repositorio oficial quedó en commits a
+nombre de Frank (el historial no se reescribe):
+
+| Contenido | Commit del prototipo |
+|---|---|
+| Renovación mensual, historial de pagos y links de pago de suscripciones | `19c4a06` |
+| Tabla de permisos del middleware con una sola consulta por petición | `c3345a0` |
+| Lifespan, limpieza de sesiones vencidas y script de SUPERADMIN | `06df75e` |
+| Ejecutar todas las pruebas con pytest (`conftest.py`) en Node 22+ y Windows | `97fdeb2` |
+
+Desde la etapa 5, lo que escribe otro integrante se sube con esa persona como
+autor (ver `CONTRIBUTING.md`).
+
+### Etapa 5 — `feat/catalogo`
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Lista de archivos y dependencias del catálogo, revisión de autoría en el historial del prototipo y con Frank: el formulario de producto (`NewProduct.tsx`) y el recorte de fotos (`PhotoCropper.tsx`) los escribió Miguel y van en un commit con él como autor; el resto es de Frank, copia sin cambios, registro del router y de las rutas, prueba nueva `test_catalog_stock_permission.py` (parte de catálogo de la prueba de la revisión técnica), verificación en el navegador integrado y documentación. |
+| Partes afectadas | Copiados sin cambios: `backend/schemas.py`, `backend/requirements.txt`, `backend/services/{catalog,inventory,product_import}.py`, `backend/routers/catalog.py`, `backend/tests/{test_product_images,test_product_import,test_product_import_parse,test_sku_auto}.py`, `src/app/pages/{Products,NewProduct}.tsx`, `src/app/components/{PhotoCropper,ImportProductsDialog}.tsx` y su prueba. Modificados: `backend/main.py` y `src/app/routes.tsx` (solo registro). Nuevo: `backend/tests/test_catalog_stock_permission.py`. También `CONTRIBUTING.md`, `ATTRIBUTIONS.md`, `docs/*`, `CHANGELOG.md`. |
+| Validación humana | |
+| Limitaciones | |
+| Responsabilidad | Frank Junior Benítez Mosquera (catálogo); Miguel Ángel Castilla Bedoya (formulario de producto y recorte de fotos) |

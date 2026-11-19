@@ -37,6 +37,11 @@ Cada `test_*.py` es un script que usa su propia base SQLite temporal;
 | `test_colombia_time.py` | Las fechas se guardan en hora de Colombia | 4b |
 | `test_user_plan_limit.py` | El límite de usuarios del plan se revisa en la misma transacción | 4b |
 | `test_backup_copy.py` | Copias verificadas, en Windows, con filas huérfanas antiguas, sin enlaces duros e historial acotado | 4b |
+| `test_product_images.py` | Fotos de producto: carga, tamaño, formato y borrado | 5 |
+| `test_catalog_stock_permission.py` | `catalog.edit` no cambia existencias (hallazgo P1 #1) | 5 |
+| `test_product_import_parse.py` | Lectura de Excel y CSV para importar productos | 5 |
+| `test_product_import.py` | Vista previa e importación de productos | 5 |
+| `test_sku_auto.py` | SKU generado por categoría cuando viene vacío | 5 |
 | `test_subscriptions.py` | Solicitud, confirmación, renovación anticipada y mensual, referencias duplicadas, vencimientos, cancelación y links de pago | 4 |
 
 ## Pruebas del frontend
@@ -54,6 +59,7 @@ y `src/test/setup.ts`.
 | `pages/BusinessSetup.test.tsx` | Asistente de configuración inicial | 3 |
 | `services/desktopAccounts.test.ts` | Estado de cuenta y roles en modo escritorio | 4b |
 | `utils/restaurantStorage.test.ts` | Almacenamiento local por negocio | 4b |
+| `components/ImportProductsDialog.test.tsx` | Diálogo para importar productos | 5 |
 | `pages/Subscription.test.ts` | Solo se aceptan links de pago https | 4 |
 | `pages/secureContext.test.ts` | Ninguna página usa `crypto.randomUUID()` directo (red local sin HTTPS) | 3 |
 | `utils/*.test.ts` | Errores, notificaciones, formato COP, imágenes, pronóstico de ingresos, riesgo de productos | 3 |

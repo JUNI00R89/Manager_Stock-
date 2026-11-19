@@ -91,24 +91,24 @@ Si una prueba falla, no se hace commit: se corrige o se explica en el PR.
 5. Se mezcla con **"Create a merge commit"** (no squash), para conservar los
    commits pequeños y su trazabilidad, y luego se borra la rama.
 
-### Modo temporal: una sola cuenta
+### Colaboradores, PR y autoría
 
-Mientras Fabián y Miguel no estén como colaboradores, Frank (@JUNI00R89)
-abre y mezcla todos los PR desde su cuenta. Para no perder las buenas
-prácticas:
+Desde el 18/11/2026 Fabián (@FABIAN-00906) y Miguel (@Macabe-ai) son
+colaboradores con permiso de escritura (antes, del PR #1 al #7, Frank abría
+y mezclaba todo desde su cuenta; ver PEN-08).
 
-- Todo cambio sigue entrando por rama y PR; nunca push directo a `main`.
+- Todo cambio entra por rama y PR; nunca push directo a `main`.
+- Cada PR lo aprueba con su cuenta el revisor que indica el plan de etapas,
+  antes de mezclar. Quien abre el PR no lo aprueba.
 - Antes de mezclar se comprueba a mano que el CI esté en verde (pestaña
-  *Checks*), porque GitHub no lo exige en este plan (PEN-19). La aprobación
-  de otra persona tampoco es posible: GitHub no deja aprobar el PR propio.
-- Antes de mezclar, Frank hace una autorrevisión en la pestaña *Files changed*
-  y deja un comentario en el PR con: checklist de la plantilla revisada,
-  comandos de prueba y resultado, y quién del equipo validó el módulo (el
-  responsable según el plan de etapas), aunque no tenga cuenta en el repo.
+  *Checks*), porque GitHub no lo exige en este plan (PEN-19).
+- **Autoría de los commits:** cuando Frank sube trabajo que escribió otro
+  integrante, el commit lleva a esa persona como autor (`--author`) y a Frank
+  como *committer*; si participaron varios, se agrega `Co-authored-by`. Nunca
+  se atribuye a alguien trabajo que no hizo. La descripción del PR tiene una
+  sección «Autoría».
 - El responsable del módulo completa "Validación humana" en
-  `docs/declaracion-ia.md` para que su participación quede registrada.
-- Cuando entren los colaboradores se restablece la regla normal (1 aprobación
-  de otra persona y revisión de CODEOWNERS) y se registra en el CHANGELOG.
+  `docs/declaracion-ia.md`.
 
 ## Definición de listo
 

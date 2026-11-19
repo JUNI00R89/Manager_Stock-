@@ -14,6 +14,8 @@ La lista completa de dependencias y versiones está en `package.json`,
 | Recharts | npm | MIT | Sí | No |
 | Firebase JS SDK | npm | Apache-2.0 | Sí | Sí, al distribuir |
 | FastAPI, Uvicorn, HTTPX | PyPI | MIT / BSD-3-Clause | Sí | No |
+| openpyxl (leer y crear Excel) | PyPI | MIT | Sí | No |
+| Prettier (formato, solo desarrollo) | npm | MIT | Sí | No |
 | Fuentes Inter, Outfit, DM Sans | Google Fonts | SIL OFL 1.1 | Sí | No |
 
 Esta tabla se completa en cada etapa cuando entra una dependencia nueva.
