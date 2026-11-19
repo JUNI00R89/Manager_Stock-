@@ -28,7 +28,9 @@ from backend.core.security import hash_password, purge_expired_sessions
 from backend.routers import (
     auth,
     business,
+    cash,
     catalog,
+    sales,
     subscriptions,
     support,
     system,
@@ -119,6 +121,19 @@ app.middleware("http")(authenticate_and_authorize)
 # system, catalog, sales, suppliers, inventory, purchase_orders, inventory_counts,
 # inventory_transfers, inventory_reports, cash, hotel, services, orders, tables, recipes.
 for module in (
-    auth, business, subscriptions, support, system, catalog,
+    auth, business, subscriptions, support, system, catalog, sales, cash,
 ):
     app.include_router(module.router)
+
+# Módulos de dominio que leen nombres de este módulo (`from . import main as core`).
+# Como en el prototipo, se importan al final, cuando esos nombres ya existen.
+from backend.core.context import current_business_id, current_identity
+from backend.core.db import audit
+from backend.core.security import has_permission
+from backend.schemas import PaymentPartPayload
+from backend.services.inventory import add_product_stock, validate_product_quantity
+from backend.services.sales import get_sale
+from backend.services.cash import cash_session_out
+from backend import commerce, returns
+for domain in (commerce, returns):
+    app.include_router(domain.router)
