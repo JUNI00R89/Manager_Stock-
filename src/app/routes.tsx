@@ -7,6 +7,8 @@ const Login = lazy(() => import('./pages/Login').then(module => ({ default: modu
 const Register = lazy(() => import('./pages/Register').then(module => ({ default: module.Register })));
 const BusinessSetup = lazy(() => import('./pages/BusinessSetup').then(module => ({ default: module.BusinessSetup })));
 const Dashboard = lazy(() => import('./pages/Dashboard').then(module => ({ default: module.Dashboard })));
+const Products = lazy(() => import('./pages/Products').then(module => ({ default: module.Products })));
+const NewProduct = lazy(() => import('./pages/NewProduct').then(module => ({ default: module.NewProduct })));
 const Subscription = lazy(() => import('./pages/Subscription').then(module => ({ default: module.Subscription })));
 const Settings = lazy(() => import('./pages/Settings').then(module => ({ default: module.Settings })));
 const UsersRoles = lazy(() => import('./pages/UsersRoles').then(module => ({ default: module.UsersRoles })));
@@ -198,6 +200,9 @@ export const router = createBrowserRouter([
     children: [
       { path: 'dashboard', element: <Dashboard /> },
       { path: 'activity', element: <ActivityLog /> },
+      { path: 'products', element: <Products /> },
+      { path: 'products/new', element: <NewProduct /> },
+      { path: 'products/:id/edit', element: <NewProduct /> },
       { path: 'users-roles', element: <UsersRoles /> },
       { path: 'subscription', element: <Subscription /> },
       { path: 'settings', element: <Settings /> },
