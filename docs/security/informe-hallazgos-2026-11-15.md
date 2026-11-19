@@ -23,7 +23,7 @@ Severidad: **P1** permite saltarse una regla de seguridad o de dinero;
 
 | # | Severidad | Hallazgo | Corrección en el prototipo | Llega al repositorio oficial |
 |---|---|---|---|---|
-| 1 | P1 | Editar un producto permitía ajustar su existencia solo con `catalog.edit` | PR #14 | Etapa 5 (catálogo) |
+| 1 | P1 | Editar un producto permitía ajustar su existencia solo con `catalog.edit` | PR #14 | Incluido en la etapa 5, con `test_catalog_stock_permission.py` |
 | 2 | P1 | El cobro de varias citas a la vez omitía los permisos del cobro individual | PR #14 | Etapa 6 (ventas) y 10 (servicios) |
 | 3 | P1 | Repetir la clave idempotente de una venta con otros datos devolvía la venta anterior | PR #14 (migración 007) | Migración 007 ya incluida (sincronización); la lógica llega en la etapa 6 |
 | 4 | P2 | Anular una venta de un turno cerrado no registraba la salida en el turno actual | PR #14 | Etapa 6 (ventas y caja) |

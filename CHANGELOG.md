@@ -42,6 +42,9 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
   productos, configuración, usuarios y roles, bitácora y pantalla de negocio
   suspendido con soporte.
 - Pruebas de frontend (Vitest): 15 archivos.
+- Catálogo: productos con categorías por tipo de negocio, fotos, SKU
+  automático por categoría cuando viene vacío, archivado e importación de
+  productos nuevos desde Excel o CSV con vista previa y plantilla.
 - Migraciones SQL numeradas 001 a 008 con control de versión y checksum.
 - Copias de seguridad verificadas, automáticas cada día y antes de migrar,
   y script de restauración.
@@ -60,6 +63,8 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 - Las citas cobradas se conservan al cambiar el tipo de negocio.
 
 ### Changed
+- Fabián y Miguel son colaboradores del repositorio: cada PR lo aprueba el
+  revisor del plan y la autoría de cada commit refleja quién lo escribió.
 - `CODEOWNERS` asigna a Miguel Ángel Castilla Bedoya (`@Macabe-ai`) las
   rutas de frontend base, restaurante, hotel y servicios.
 - Sincronización con el prototipo (PR #9 a #16) en lo ya portado: frontend
@@ -73,6 +78,8 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 - El CI exige que pasen las pruebas de backend y de frontend y que compile el build.
 
 ### Security
+- Cambiar la existencia al editar un producto exige `inventory.adjust`
+  (hallazgo P1 #1).
 - Informe de hallazgos de seguridad y calidad del 15 de noviembre
   (`docs/security/informe-hallazgos-2026-11-15.md`).
 - Contraseñas con PBKDF2-HMAC-SHA256 (310.000 iteraciones y sal por usuario);
