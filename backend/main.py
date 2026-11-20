@@ -32,7 +32,9 @@ from backend.routers import (
     subscriptions,
     support,
     system,
+    template_requests,
 )
+from backend.services.template_requests import deliver_pending
 from backend.services.business_types import process_due_type_transitions
 
 # Re-exportados para scripts y pruebas que importan desde backend.main.
@@ -44,7 +46,7 @@ MAINTENANCE_INTERVAL_SECONDS = 60
 
 def run_maintenance() -> None:
     """Tareas periódicas; un fallo en una no impide la otra ni detiene la API (se reintenta en el siguiente ciclo)."""
-    for name, task in (("cambios de tipo de negocio", process_due_type_transitions), ("sesiones vencidas", purge_expired_sessions)):
+    for name, task in (("cambios de tipo de negocio", process_due_type_transitions), ("sesiones vencidas", purge_expired_sessions), ("solicitudes de plantilla", deliver_pending)):
         try:
             task()
         except Exception:
@@ -119,6 +121,6 @@ app.middleware("http")(authenticate_and_authorize)
 # system, catalog, sales, suppliers, inventory, purchase_orders, inventory_counts,
 # inventory_transfers, inventory_reports, cash, hotel, services, orders, tables, recipes.
 for module in (
-    auth, business, subscriptions, support, system, catalog,
+    auth, business, subscriptions, support, system, catalog, template_requests,
 ):
     app.include_router(module.router)
