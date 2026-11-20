@@ -66,3 +66,17 @@ Se reparten en las etapas que ya existen:
 App de escritorio (`electron/`, `desktop-seed.json`), sobras de Figma Make,
 documentos de formulación del proyecto (`docs_Ms/`), bitácoras e informes de
 análisis del prototipo, bases de datos, builds y dependencias instaladas.
+
+## Sprints y requisitos
+
+Las etapas se agrupan en los sprints del repositorio oficial (R1 a R5, ver
+[`docs/sprints/`](sprints/README.md)). Qué RF, RNF y épicas cubre cada etapa
+está en [`docs/backlog.md`](backlog.md).
+
+| Sprint | Etapas |
+|---|---|
+| R1 — Base y núcleo | 0, 1, 2, 3, 4, 4b |
+| R2 — Catálogo y ventas | 5, 6 |
+| R3 — Inventario y restaurante | 7, 8 |
+| R4 — Hotel y servicios | 9, 10 |
+| R5 — Plataforma y cierre | 11, 12 |

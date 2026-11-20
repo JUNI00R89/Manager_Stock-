@@ -24,6 +24,8 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
   operations, evidence), matriz de evidencias y registro de pendientes.
 - Plan de etapas (`docs/plan-etapas.md`) y declaración de uso de IA.
 - ADR-001 (stack FastAPI + SQLite + React/Vite) y ADR-002 (flujo de ramas).
+- Backlog con la trazabilidad de los 20 RF, 12 RNF y 13 épicas
+  (`docs/backlog.md`) y sprints R1 a R5 del repositorio oficial (`docs/sprints/`).
 - Integración continua con GitHub Actions (`.github/workflows/ci.yml`):
   `npm ci`, Vitest, build de Vite, `pip install`, pytest, `npm audit` y
   `pip-audit` en cada pull request y en cada push a `main`.
