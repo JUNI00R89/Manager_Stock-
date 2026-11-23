@@ -9,6 +9,8 @@ const BusinessSetup = lazy(() => import('./pages/BusinessSetup').then(module => 
 const Dashboard = lazy(() => import('./pages/Dashboard').then(module => ({ default: module.Dashboard })));
 const Products = lazy(() => import('./pages/Products').then(module => ({ default: module.Products })));
 const NewProduct = lazy(() => import('./pages/NewProduct').then(module => ({ default: module.NewProduct })));
+const Suppliers = lazy(() => import('./pages/Suppliers').then(module => ({ default: module.Suppliers })));
+const NewSupplier = lazy(() => import('./pages/NewSupplier').then(module => ({ default: module.NewSupplier })));
 const Sales = lazy(() => import('./pages/Sales').then(module => ({ default: module.Sales })));
 const NewSale = lazy(() => import('./pages/NewSale').then(module => ({ default: module.NewSale })));
 const SaleDetail = lazy(() => import('./pages/SaleDetail').then(module => ({ default: module.SaleDetail })));
@@ -216,6 +218,9 @@ export const router = createBrowserRouter([
       { path: 'products', element: <Products /> },
       { path: 'products/new', element: <NewProduct /> },
       { path: 'products/:id/edit', element: <NewProduct /> },
+      { path: 'suppliers', element: <Suppliers /> },
+      { path: 'suppliers/new', element: <NewSupplier /> },
+      { path: 'suppliers/:id/edit', element: <NewSupplier /> },
       { path: 'customers', element: <Customers /> },
       { path: 'billing', element: <Billing /> },
       { path: 'notifications', element: <Notifications /> },
