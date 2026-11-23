@@ -31,6 +31,7 @@ from backend.routers import (
     cash,
     catalog,
     inventory,
+    purchase_orders,
     sales,
     subscriptions,
     suppliers,
@@ -124,7 +125,7 @@ app.middleware("http")(authenticate_and_authorize)
 # inventory_transfers, inventory_reports, cash, hotel, services, orders, tables, recipes.
 for module in (
     auth, business, subscriptions, support, system, catalog, sales, suppliers,
-    inventory, cash,
+    inventory, purchase_orders, cash,
 ):
     app.include_router(module.router)
 
