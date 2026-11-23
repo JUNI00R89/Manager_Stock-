@@ -11,6 +11,36 @@ const Products = lazy(() => import('./pages/Products').then(module => ({ default
 const NewProduct = lazy(() => import('./pages/NewProduct').then(module => ({ default: module.NewProduct })));
 const Suppliers = lazy(() => import('./pages/Suppliers').then(module => ({ default: module.Suppliers })));
 const NewSupplier = lazy(() => import('./pages/NewSupplier').then(module => ({ default: module.NewSupplier })));
+const CountReviews = lazy(() =>
+  import('./pages/warehouse/CountReviews').then(module => ({ default: module.CountReviews })),
+);
+const Locations = lazy(() => import('./pages/warehouse/Locations').then(module => ({ default: module.Locations })));
+const WarehouseOverview = lazy(() =>
+  import('./pages/warehouse/Overview').then(module => ({ default: module.WarehouseOverview })),
+);
+const WarehouseEntries = lazy(() =>
+  import('./pages/warehouse/Entries').then(module => ({ default: module.WarehouseEntries })),
+);
+const WarehouseExits = lazy(() =>
+  import('./pages/warehouse/Exits').then(module => ({ default: module.WarehouseExits })),
+);
+const WarehouseAdjustments = lazy(() =>
+  import('./pages/warehouse/Adjustments').then(module => ({ default: module.WarehouseAdjustments })),
+);
+const WarehouseLots = lazy(() => import('./pages/warehouse/Lots').then(module => ({ default: module.WarehouseLots })));
+const WarehousePurchaseOrders = lazy(() =>
+  import('./pages/warehouse/PurchaseOrders').then(module => ({ default: module.WarehousePurchaseOrders })),
+);
+const WarehouseTransfers = lazy(() =>
+  import('./pages/warehouse/Transfers').then(module => ({ default: module.WarehouseTransfers })),
+);
+const WarehouseReports = lazy(() =>
+  import('./pages/warehouse/Reports').then(module => ({ default: module.WarehouseReports })),
+);
+const WarehouseSettings = lazy(() =>
+  import('./pages/warehouse/Settings').then(module => ({ default: module.WarehouseSettings })),
+);
+const Movements = lazy(() => import('./pages/inventory/Movements').then(module => ({ default: module.Movements })));
 const Sales = lazy(() => import('./pages/Sales').then(module => ({ default: module.Sales })));
 const NewSale = lazy(() => import('./pages/NewSale').then(module => ({ default: module.NewSale })));
 const SaleDetail = lazy(() => import('./pages/SaleDetail').then(module => ({ default: module.SaleDetail })));
@@ -221,6 +251,22 @@ export const router = createBrowserRouter([
       { path: 'suppliers', element: <Suppliers /> },
       { path: 'suppliers/new', element: <NewSupplier /> },
       { path: 'suppliers/:id/edit', element: <NewSupplier /> },
+      { path: 'inventory/transfers', element: <Navigate to="/warehouse/transfers" replace /> },
+      { path: 'inventory/physical-count', element: <Navigate to="/warehouse/counts" replace /> },
+      { path: 'inventory/movements', element: <Navigate to="/warehouse/movements" replace /> },
+      { path: 'warehouse', element: <WarehouseOverview /> },
+      { path: 'warehouse/entries', element: <WarehouseEntries /> },
+      { path: 'warehouse/exits', element: <WarehouseExits mode="exit" /> },
+      { path: 'warehouse/waste', element: <WarehouseExits mode="waste" /> },
+      { path: 'warehouse/adjustments', element: <WarehouseAdjustments /> },
+      { path: 'warehouse/lots', element: <WarehouseLots /> },
+      { path: 'warehouse/purchase-orders', element: <WarehousePurchaseOrders /> },
+      { path: 'warehouse/counts', element: <CountReviews /> },
+      { path: 'warehouse/transfers', element: <WarehouseTransfers /> },
+      { path: 'warehouse/locations', element: <Locations /> },
+      { path: 'warehouse/movements', element: <Movements /> },
+      { path: 'warehouse/reports', element: <WarehouseReports /> },
+      { path: 'warehouse/settings', element: <WarehouseSettings /> },
       { path: 'customers', element: <Customers /> },
       { path: 'billing', element: <Billing /> },
       { path: 'notifications', element: <Notifications /> },
