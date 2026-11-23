@@ -38,6 +38,13 @@ El orden se ajustó después de analizar las dependencias del prototipo:
 | 11 | `feat/plataforma` | Administración global (SUPERADMIN), soporte de plataforma, prueba de integración completa, datos de demostración | Fabián | Frank | 2–10 | Pendiente |
 | 12 | `docs/cierre` | `openapi.json` + script, README completo, ADR pendientes, 1.0.0 en CHANGELOG, matriz de evidencias completa, lanzadores de Windows | Frank | Miguel | 11 | Pendiente |
 
+**Etapa 7 (23/11/2026):** rama `feat/inventario-bodega` subida, sobre
+`feat/ventas-caja`; su PR se abre cuando se mezcle la etapa 6. Incluye la
+corrección del Resumen de bodega del prototipo (`8e53cef`). Se propone que
+`scripts/test_permissions.cjs` entre en la etapa 11 junto con
+`test_sale_metrics.cjs`, porque casi todos sus casos son de hotel, restaurante
+y servicios.
+
 ## Módulos nuevos del prototipo (13–16 nov.)
 
 Se reparten en las etapas que ya existen:

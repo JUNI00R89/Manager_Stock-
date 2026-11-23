@@ -109,3 +109,14 @@ autor (ver `CONTRIBUTING.md`).
 | Validación humana | |
 | Limitaciones | |
 | Responsabilidad | Fabián Marín Montoya (ventas, caja y clientes); Miguel Ángel Castilla Bedoya (punto de venta) |
+
+### Etapa 7 — `feat/inventario-bodega`
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Lista de archivos y dependencias de inventario, bodega y proveedores; ensayo previo en una copia aparte; revisión de autoría con Frank (en el historial del prototipo todo figura con su correo); copia sin cambios en commits separados por autor; registro en `backend/main.py` (incluye los nombres que `count_reviews.py` lee de `main`) y en `routes.tsx`; corrección del Resumen de bodega portada del prototipo (`8e53cef`) con su prueba; recorrido de las pantallas en la app real con Chromium automatizado; documentación. |
+| Autoría | **Miguel Ángel Castilla Bedoya**: backend de inventario y bodega (`routers/{inventory,inventory_counts,inventory_reports,inventory_transfers}.py`, `count_reviews.py`), proveedores y órdenes de compra (`routers/{suppliers,purchase_orders}.py`) y las pruebas `test_inventory_cost.py` y `test_business_type_cleanup.py`. **Frank Junior Benítez Mosquera**: pantallas de bodega, movimientos y proveedores (`pages/warehouse/*`, `pages/inventory/Movements.tsx`, `pages/{Suppliers,NewSupplier}.tsx`, `components/ui/checkbox.tsx`), corrección del Resumen de bodega y `test_inventory_overview.py`, registro en `main.py` y rutas, y documentación. |
+| Partes afectadas | Copiados sin cambios: los archivos listados en «Autoría» y `pages/warehouse/shared.test.ts`. Modificados: `backend/main.py` y `src/app/routes.tsx` (solo registro) y `backend/routers/inventory.py` (corrección del prototipo). Nuevo en el oficial: `backend/tests/test_inventory_overview.py`. También `docs/*` y `CHANGELOG.md`. |
+| Validación humana | |
+| Limitaciones | |
+| Responsabilidad | Miguel Ángel Castilla Bedoya (backend de inventario, bodega y proveedores); Frank Junior Benítez Mosquera (pantallas) |
