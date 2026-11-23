@@ -30,7 +30,7 @@ El orden se ajustó después de analizar las dependencias del prototipo:
 | 4 | `feat/suscripciones` | Planes, límites, pagos verificados y página de suscripción + pruebas | Fabián | Frank | 2, 3 | Cerrada (PR #5) |
 | 4b | `chore/sincronizar-prototipo` | Traer al oficial las correcciones del prototipo (PR #9 a #16) en lo ya portado: backend, migraciones numeradas (ADR-004), respaldos automáticos, Prettier, frontend base, PWA, CI con formato y tipos; informe de hallazgos | Frank | Fabián | 4 | Cerrada (PR #7) |
 | 5 | `feat/catalogo` | Productos, categorías, imágenes, importar Excel, SKU automático + pruebas | Frank | Miguel | 4 | En curso |
-| 6 | `feat/ventas-caja` | Ventas, POS, caja, checkout, dashboard, reportes y alertas + pruebas | Fabián | Miguel | 5 | Pendiente |
+| 6 | `feat/ventas-caja` | Ventas, POS, caja, checkout, dashboard, reportes y alertas + pruebas | Fabián | Miguel (backend, clientes y facturación de Fabián); Frank (POS de Miguel) | 5 | Pendiente |
 | 7 | `feat/inventario-bodega` | Inventario, bodega, movimientos, proveedores, órdenes de compra, conteos y traslados + pruebas | Frank | Fabián | 5 | Pendiente |
 | 8 | `feat/restaurante` | Pedidos, mesas, recetas, cocina, mesero; Firebase solo para pedidos (reglas, funciones y emuladores) + pruebas | Miguel | Fabián | 6 | Pendiente |
 | 9 | `feat/hotel` | Habitaciones, reservas, cargos, abonos, devoluciones, limpieza, ingresos + pruebas | Miguel | Frank | 6, 8 | Pendiente |
@@ -66,6 +66,16 @@ Se reparten en las etapas que ya existen:
 App de escritorio (`electron/`, `desktop-seed.json`), sobras de Figma Make,
 documentos de formulación del proyecto (`docs_Ms/`), bitácoras e informes de
 análisis del prototipo, bases de datos, builds y dependencias instaladas.
+
+## PR fuera de las etapas
+
+| PR / rama | Contenido | Abre | Revisa |
+|---|---|---|---|
+| `docs/sprints` | Backlog con trazabilidad, sprints R1–R5 y roles de PR | Frank | Fabián |
+| `feat/solicitud-plantilla-a-medida` | Solicitud de plantillas a medida (propuesta de Fabián) | Fabián | Frank (decisión de producto) |
+
+Reglas de quién sube, abre, revisa y mezcla: `CONTRIBUTING.md`, sección
+«Quién escribe, sube, abre, revisa y mezcla».
 
 ## Sprints y requisitos
 
