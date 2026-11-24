@@ -66,3 +66,31 @@ Se reparten en las etapas que ya existen:
 App de escritorio (`electron/`, `desktop-seed.json`), sobras de Figma Make,
 documentos de formulación del proyecto (`docs_Ms/`), bitácoras e informes de
 análisis del prototipo, bases de datos, builds y dependencias instaladas.
+
+## PR fuera de las etapas
+
+| PR / rama | Contenido | Abre | Revisa |
+|---|---|---|---|
+| `docs/sprints` | Backlog con trazabilidad, sprints R1–R5 y roles de PR | Frank | Fabián |
+| `feat/solicitud-plantilla-a-medida` | Solicitud de plantillas a medida (propuesta de Fabián) | Fabián | Frank (decisión de producto) |
+
+En la etapa 6 cada parte la aprueba alguien que no la escribió: Miguel revisa
+el backend, los clientes y la facturación de Fabián, y Frank aprueba el punto
+de venta de Miguel.
+
+Reglas de quién sube, abre, revisa y mezcla: `CONTRIBUTING.md`, sección
+«Quién escribe, sube, abre, revisa y mezcla».
+
+## Sprints y requisitos
+
+Las etapas se agrupan en los sprints del repositorio oficial (R1 a R5, ver
+[`docs/sprints/`](sprints/README.md)). Qué RF, RNF y épicas cubre cada etapa
+está en [`docs/backlog.md`](backlog.md).
+
+| Sprint | Etapas |
+|---|---|
+| R1 — Base y núcleo | 0, 1, 2, 3, 4, 4b |
+| R2 — Catálogo y ventas | 5, 6 |
+| R3 — Inventario y restaurante | 7, 8 |
+| R4 — Hotel y servicios | 9, 10 |
+| R5 — Plataforma y cierre | 11, 12 |
