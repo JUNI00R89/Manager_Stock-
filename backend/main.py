@@ -40,6 +40,7 @@ from backend.routers import (
     suppliers,
     support,
     system,
+    tables,
 )
 from backend.services.business_types import process_due_type_transitions
 
@@ -129,7 +130,7 @@ app.middleware("http")(authenticate_and_authorize)
 for module in (
     auth, business, subscriptions, support, system, catalog, sales, suppliers,
     inventory, purchase_orders, inventory_counts, inventory_transfers,
-    inventory_reports, cash,
+    inventory_reports, cash, tables,
 ):
     app.include_router(module.router)
 
