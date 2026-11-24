@@ -50,6 +50,9 @@ const Reports = lazy(() => import('./pages/Reports').then(module => ({ default: 
 const Customers = lazy(() => import('./pages/Customers').then(module => ({ default: module.Customers })));
 const Billing = lazy(() => import('./pages/Billing').then(module => ({ default: module.Billing })));
 const Subscription = lazy(() => import('./pages/Subscription').then(module => ({ default: module.Subscription })));
+const SubscriptionCheckout = lazy(() =>
+  import('./pages/SubscriptionCheckout').then(module => ({ default: module.SubscriptionCheckout })),
+);
 const Settings = lazy(() => import('./pages/Settings').then(module => ({ default: module.Settings })));
 const UsersRoles = lazy(() => import('./pages/UsersRoles').then(module => ({ default: module.UsersRoles })));
 const ActivityLog = lazy(() => import('./pages/ActivityLog').then(module => ({ default: module.ActivityLog })));
@@ -301,6 +304,7 @@ export const router = createBrowserRouter([
       { path: 'notifications', element: <Notifications /> },
       { path: 'users-roles', element: <UsersRoles /> },
       { path: 'subscription', element: <Subscription /> },
+      { path: 'subscription/checkout', element: <SubscriptionCheckout /> },
       { path: 'settings', element: <Settings /> },
     ].map(route => ({ ...route, element: <Suspense fallback={loadingPage}>{route.element}</Suspense> })),
   },

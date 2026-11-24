@@ -153,3 +153,13 @@ from backend.routers.inventory_counts import physical_count_out
 from backend import commerce, returns, count_reviews
 for domain in (commerce, returns, count_reviews):
     app.include_router(domain.router)
+
+
+# --- Producción: un solo servidor para la web y la API ------------------------
+# Con MANAGER_STOCK_FRONTEND_DIST apuntando al build de Vite (carpeta dist), la API
+# también sirve la aplicación web en el mismo dominio HTTPS. Las rutas /api y
+# /uploads tienen prioridad; cualquier otra ruta devuelve index.html (SPA).
+from backend.core.web import mount_frontend, security_headers  # noqa: E402
+
+app.middleware("http")(security_headers)
+mount_frontend(app)

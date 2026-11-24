@@ -1,0 +1,12 @@
+.git
+node_modules
+dist
+backend/data
+backend/tests
+**/__pycache__
+*.db
+*.db-*
+.env
+.env.*
+!.env.example
+docs

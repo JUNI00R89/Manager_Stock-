@@ -717,7 +717,7 @@ const INITIAL_PRODUCTS: Product[] = [
   },
 ];
 
-class ApiError extends Error {
+export class ApiError extends Error {
   status: number;
   /** Código de la API, p. ej. SUBSCRIPTION_REQUIRED o PLAN_FEATURE_LOCKED (402). */
   code?: string;
@@ -1746,6 +1746,51 @@ export async function confirmMercadoPagoReturn(preapprovalId: string) {
     method: 'POST',
     body: JSON.stringify({ preapprovalId }),
   });
+}
+
+/** Pasarela propia (Checkout Bricks): la Public Key es pública por diseño; el monto lo fija el backend. */
+export interface CheckoutConfigRecord {
+  enabled: boolean;
+  publicKey: string | null;
+  trialAvailable: boolean;
+  plans: { id: PaidPlanId; name: string; priceCOP: number; trialDays: number }[];
+}
+export interface OneTimePaymentForm {
+  payment_method_id: string;
+  token?: string;
+  issuer_id?: string;
+  installments?: number;
+  financial_institution?: string;
+  payer: {
+    email: string;
+    entity_type?: 'individual' | 'association';
+    first_name?: string;
+    last_name?: string;
+    identification?: { type: string; number: string };
+    address?: Record<string, string>;
+    phone?: { area_code?: string; number?: string };
+  };
+}
+export async function getCheckoutConfig() {
+  if (isDesktopMode())
+    return { enabled: false, publicKey: null, trialAvailable: false, plans: [] } as CheckoutConfigRecord;
+  return api<CheckoutConfigRecord>('/subscription/checkout-config');
+}
+export async function subscribeWithCard(input: {
+  planId: PaidPlanId;
+  cardTokenId: string;
+  payerEmail: string;
+  useTrial: boolean;
+}) {
+  return api<BusinessSubscriptionRecord & { mercadoPagoResult: string }>('/subscription/card', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+export async function payOneMonth(planId: PaidPlanId, formData: OneTimePaymentForm) {
+  return api<
+    BusinessSubscriptionRecord & { paymentStatus: string; mercadoPagoResult: string; redirectUrl: string | null }
+  >('/subscription/payment', { method: 'POST', body: JSON.stringify({ planId, formData }) });
 }
 
 export interface SubscriptionPaymentRecord {

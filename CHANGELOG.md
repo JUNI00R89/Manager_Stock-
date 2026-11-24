@@ -18,6 +18,13 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
   importación Excel y compras desde Negocio; traslados, conteos y auditoría en
   Empresarial. La interfaz muestra candados y explica qué plan las incluye.
 
+- Pasarela de pago propia con Checkout Bricks de Mercado Pago: suscripción con
+  tarjeta (renovación automática y mes gratis) y pago mensual con PSE (incluye
+  Nequi como banco), Efecty o tarjeta, con el diseño y la URL de la app.
+- Despliegue en producción: `Dockerfile` (web + API en un servicio, volumen
+  `/data`, usuario sin root), cabeceras de seguridad y guía
+  `docs/operations/despliegue.md` (Railway recomendado).
+
 ### Removed
 - Plan Gratis. Un negocio sin plan vigente queda en solo lectura; el plan
   Emprendedor incluye 1 mes de prueba gratis (una vez por negocio y por pagador).

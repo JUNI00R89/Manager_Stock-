@@ -120,10 +120,36 @@ def payer_key(payer_id: object) -> str | None:
     return hashlib.sha256(f"mp-payer:{payer_id}".encode("utf-8")).hexdigest()
 
 
-def _request(method: str, path: str, *, params: dict | None = None, json: dict | None = None) -> dict:
+class MercadoPagoRejected(MercadoPagoError):
+    """Mercado Pago respondió 4xx a una operación (p. ej. tarjeta o datos rechazados)."""
+
+    def __init__(self, status_code: int, cause: str):
+        super().__init__(f"Mercado Pago rechazó la operación ({status_code}).")
+        self.status_code = status_code
+        self.cause = cause
+
+
+def _error_cause(response: httpx.Response) -> str:
+    """Código corto del error de Mercado Pago (nunca el cuerpo completo: puede traer datos del pagador)."""
+    try:
+        body = response.json()
+    except ValueError:
+        return ""
+    if not isinstance(body, dict):
+        return ""
+    causes = body.get("cause")
+    if isinstance(causes, list) and causes and isinstance(causes[0], dict):
+        return str(causes[0].get("code") or causes[0].get("description") or "")[:80]
+    return str(body.get("message") or body.get("error") or "")[:80]
+
+
+def _request(method: str, path: str, *, params: dict | None = None, json: dict | None = None,
+             idempotency_key: str | None = None) -> dict:
     if not is_configured():
         raise MercadoPagoError("Mercado Pago no está configurado (falta MERCADOPAGO_ACCESS_TOKEN).")
     headers = {"Authorization": f"Bearer {config.MERCADOPAGO_ACCESS_TOKEN}", "Accept": "application/json"}
+    if idempotency_key:
+        headers["X-Idempotency-Key"] = idempotency_key
     try:
         with httpx.Client(base_url=config.MERCADOPAGO_API_BASE, timeout=TIMEOUT_SECONDS, transport=_transport,
                           follow_redirects=False) as client:
@@ -133,6 +159,10 @@ def _request(method: str, path: str, *, params: dict | None = None, json: dict |
         raise MercadoPagoError("No fue posible comunicarse con Mercado Pago.") from exc
     if response.status_code == 404:
         raise MercadoPagoError("Mercado Pago no encontró el recurso.")
+    if 400 <= response.status_code < 500 and method != "GET":
+        cause = _error_cause(response)
+        logger.info("Mercado Pago rechazó %s %s (%s): %s", method, path, response.status_code, cause)
+        raise MercadoPagoRejected(response.status_code, cause)
     if response.status_code >= 300:
         logger.warning("Mercado Pago respondió %s a %s %s", response.status_code, method, path)
         raise MercadoPagoError(f"Mercado Pago respondió con error {response.status_code}.")
@@ -179,3 +209,29 @@ def cancel_preapproval(preapproval_id: str) -> None:
     if not safe:
         raise MercadoPagoError("Identificador de suscripción inválido.")
     _request("PUT", f"/preapproval/{safe}", json={"status": "cancelled"})
+
+
+def create_preapproval(body: dict) -> dict:
+    """Suscripción con cobro automático a tarjeta (card_token_id del formulario seguro de Mercado Pago)."""
+    created = _request("POST", "/preapproval", json=body)
+    if not valid_id(created.get("id")):
+        raise MercadoPagoError("Mercado Pago no devolvió la suscripción creada.")
+    return created
+
+
+def create_payment(body: dict, idempotency_key: str) -> dict:
+    """Pago único (PSE, Efecty, tarjeta…). La llave de idempotencia evita cobrar dos veces si se reintenta."""
+    created = _request("POST", "/v1/payments", json=body, idempotency_key=idempotency_key)
+    if not valid_id(created.get("id")):
+        raise MercadoPagoError("Mercado Pago no devolvió el pago creado.")
+    return created
+
+
+def get_payment(payment_id: str) -> dict:
+    safe = valid_id(payment_id)
+    if not safe:
+        raise MercadoPagoError("Identificador de pago inválido.")
+    body = _request("GET", f"/v1/payments/{safe}")
+    if str(body.get("id")) != safe:
+        raise MercadoPagoError("Mercado Pago devolvió otro pago.")
+    return body

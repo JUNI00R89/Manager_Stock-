@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { Layout } from '../components/Layout';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
@@ -20,6 +21,7 @@ import { toast } from 'sonner';
 import { toastError } from '../utils/notifications';
 import {
   confirmMercadoPagoReturn,
+  getCheckoutConfig,
   getBusinessSubscription,
   getSubscriptionPlans,
   selectSubscriptionPlan,
@@ -87,6 +89,8 @@ export function Subscription() {
   const [busyPlan, setBusyPlan] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const confirmedRef = useRef(false);
+  const [checkoutEnabled, setCheckoutEnabled] = useState(false);
+  const navigate = useNavigate();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -102,6 +106,21 @@ export function Subscription() {
   }, []);
 
   // Al volver de Mercado Pago llega ?preapproval_id=...: el backend lo verifica en la API de Mercado Pago.
+  useEffect(() => {
+    getCheckoutConfig()
+      .then(result => setCheckoutEnabled(result.enabled))
+      .catch(() => setCheckoutEnabled(false));
+    // Vuelta desde el banco (PSE): el webhook confirma el pago en segundos.
+    if (new URLSearchParams(window.location.search).get('pago') === 'pendiente') {
+      window.history.replaceState(null, '', window.location.pathname);
+      toast.info('Estamos confirmando tu pago con Mercado Pago. Tu plan se activa apenas se apruebe.');
+      window.setTimeout(() => {
+        refreshPlanFeatures();
+        void load();
+      }, 5000);
+    }
+  }, [load]);
+
   useEffect(() => {
     const preapprovalId = preapprovalIdFromSearch(window.location.search);
     if (!preapprovalId || confirmedRef.current) {
@@ -130,6 +149,11 @@ export function Subscription() {
 
   const selectPlan = async (plan: SubscriptionPlanRecord) => {
     if (plan.id === 'none') return;
+    // Pasarela propia: el pago se hace dentro de Manager Stock con los formularios de Mercado Pago.
+    if (checkoutEnabled) {
+      navigate(`/subscription/checkout?plan=${plan.id}`);
+      return;
+    }
     setBusyPlan(plan.id);
     try {
       const result = await selectSubscriptionPlan(plan.id as PaidPlanId);

@@ -43,7 +43,35 @@ Dónde se nota en la web:
 La fuente de verdad es el backend (`backend/core/config.py` y
 `backend/core/plans.py`); el frontend (`src/app/utils/plans.ts`) solo lo refleja.
 
-## 2. Crear los planes en Mercado Pago
+## 1.1 Pasarela propia (recomendada)
+
+El pago se hace **dentro de Manager Stock** (`/subscription/checkout`), con el
+diseño y la URL de la app, usando los formularios seguros de Mercado Pago
+(**Checkout Bricks**). Mercado Pago procesa todo: los datos de tarjeta y banco
+van del navegador directo a Mercado Pago, en marcos seguros, y al backend solo
+llega un token de un solo uso.
+
+| Opción en la página de pago | Medios | Renovación |
+|---|---|---|
+| **Tarjeta** | Crédito y débito | Automática cada mes (suscripción `preapproval` creada por el backend). El **mes gratis** de Emprendedor solo existe aquí: Mercado Pago valida la tarjeta y el primer cobro es a los 30 días. |
+| **PSE, Efecty y más** | PSE (todos los bancos; Nequi aparece como banco de PSE), Efecty y tarjeta | Pago de **un mes**, sin renovación automática. El cliente vuelve a pagar cada mes. |
+
+- El **monto siempre lo pone el backend** según el plan. Lo que envíe el
+  navegador se ignora.
+- PSE redirige al banco y vuelve a `/subscription?pago=pendiente`. La
+  activación llega por el webhook **Pagos**.
+- Si la cuenta de Mercado Pago ya usó el mes gratis, esa suscripción se cancela
+  y se le pide al cliente volver a ingresar la tarjeta, ahora sin prueba.
+- Con esta opción **no hacen falta los planes ni los links del panel**
+  (secciones 2 y 3): solo la Public Key, el Access Token, la clave de
+  Webhooks y `MANAGER_STOCK_PUBLIC_URL` (ver `despliegue.md`).
+- Para cobrar automáticamente a Nequi (no por PSE) habría que usar otra
+  pasarela. Mercado Pago no lo ofrece.
+
+Las secciones 2 y 3 (links del panel) quedan como alternativa si no se activa
+la pasarela propia.
+
+## 2. Crear los planes en Mercado Pago (alternativa con links)
 
 En Mercado Pago → **Suscripciones → Crear plan** crea **4 planes**:
 
@@ -140,6 +168,9 @@ en `GET /api/platform/subscriptions/unlinked`; SUPERADMIN las asocia con
 | Doble suscripción | No se puede abrir otra del mismo plan si ya hay una vinculada; al cambiar de plan se cancela la anterior. |
 | Inyección de rutas / SSRF | Ids validados con lista blanca `[A-Za-z0-9_-]{1,64}`; host de la API fijo; sin seguir redirecciones; timeout de 10 s. |
 | Abuso por volumen | Límite de 120 webhooks/min por IP, 10 confirmaciones/h por negocio y cuerpo máximo de 16 KB. |
+| Monto manipulado en la pasarela propia | El backend fija `transaction_amount` con el precio del plan; el formulario solo aporta token, medio de pago y datos del pagador (lista blanca de campos). |
+| Pago doble por reintento | `X-Idempotency-Key` = id del intento de pago en cada `POST /v1/payments`. |
+| Robo de datos de tarjeta | La tarjeta se escribe en marcos de Mercado Pago (SDK cargado desde `sdk.mercadopago.com`); Manager Stock nunca la recibe. |
 | Fuga de secretos | Token y secreto solo en variables de entorno del backend; nunca en respuestas, logs ni frontend. |
 | Saltarse el plan desde el navegador | El middleware valida plan y funciones en cada petición (`402`); ocultar botones es solo presentación. |
 
@@ -156,6 +187,8 @@ manual por SUPERADMIN.
   plan y vinculación manual.
 - `backend/tests/test_subscriptions.py`: sin plan gratis, links seguros,
   renovaciones y vencimientos.
+- `backend/tests/test_mercadopago_checkout.py`: pasarela propia (tarjeta con prueba, prueba única por pagador, tarjeta rechazada, PSE pendiente → webhook, Efecty, montos manipulados, cambio de plan).
+- `src/app/utils/checkout.test.ts`: el formulario nunca envía el monto.
 - `src/app/pages/Subscription.test.ts`: validación de links y planes en el frontend.
 
 Antes de salir a producción, haz una compra real de prueba con un usuario de

@@ -21,7 +21,7 @@ BILLING_PERIOD_DAYS = 30
 CHECKOUT_INTENT_HOURS = 48
 MP_RECORDED_BY = "mercadopago"
 
-__all__ = ["PLAN_IN_FORCE_STATES", "BILLING_PERIOD_DAYS", "subscription_for_business", "apply_verified_payment",
+__all__ = ["PLAN_IN_FORCE_STATES", "new_intent", "register_own_preapproval", "sync_payment", "BILLING_PERIOD_DAYS", "subscription_for_business", "apply_verified_payment",
            "last_payment", "trial_available", "create_checkout_intent", "sync_preapproval", "sync_authorized_payment"]
 
 
@@ -140,13 +140,19 @@ def create_checkout_intent(conn: sqlite3.Connection, business_id: str, plan_id: 
     link = mp.configured_link(link_key)
     if not link:
         return None
+    intent_id = new_intent(conn, business_id, plan_id, with_trial, created_by)
+    return {"id": intent_id, "url": mp.checkout_url(link, intent_id), "withTrial": with_trial}
+
+
+def new_intent(conn: sqlite3.Connection, business_id: str, plan_id: str, with_trial: bool, created_by: str | None) -> str:
+    """Intento de pago: su id aleatorio viaja como external_reference y liga el pago a este negocio y plan."""
     intent_id = "CHK" + secrets.token_hex(16)
     now = _now()
     conn.execute(
         "INSERT INTO subscription_checkout_intents (id,business_id,plan_id,with_trial,created_by,created_at,expires_at) VALUES (?,?,?,?,?,?,?)",
         (intent_id, business_id, plan_id, int(with_trial), created_by, _iso(now), _iso(now + timedelta(hours=CHECKOUT_INTENT_HOURS))),
     )
-    return {"id": intent_id, "url": mp.checkout_url(link, intent_id), "withTrial": with_trial}
+    return intent_id
 
 
 def open_intent(conn: sqlite3.Connection, business_id: str, plan_id: str) -> sqlite3.Row | None:
@@ -171,9 +177,15 @@ def _amount(value: object) -> float | None:
     return number if number == number and number >= 0 else None  # descarta NaN
 
 
-def validate_preapproval(pre: dict) -> dict:
-    """Comprueba que la suscripción consultada a Mercado Pago coincide con un plan nuestro."""
+def validate_preapproval(pre: dict, known: sqlite3.Row | None = None) -> dict:
+    """Comprueba que la suscripción consultada a Mercado Pago coincide con un plan nuestro.
+
+    `known` es la fila de mp_preapprovals cuando la suscripción la creó este backend (formulario
+    propio): el plan y la prueba se toman de ahí, no de lo que diga la suscripción.
+    """
     mapped = mp.plan_for_mp_plan(pre.get("preapproval_plan_id"))
+    if not mapped and known is not None and known["plan_id"] in SUBSCRIPTION_PLANS and known["created_here"]:
+        mapped = (known["plan_id"], bool(known["has_trial"]))
     if not mapped:
         raise HTTPException(422, "La suscripción de Mercado Pago no corresponde a ningún plan configurado de Manager Stock.")
     plan_id, link_with_trial = mapped
@@ -216,8 +228,9 @@ def sync_preapproval(conn: sqlite3.Connection, pre: dict, *, business_hint: str 
     El negocio se resuelve, en orden: vínculo existente, external_reference (intento de pago)
     o business_hint (confirmación del propietario con intento vigente, o SUPERADMIN).
     """
-    info = validate_preapproval(pre)
-    existing = conn.execute("SELECT * FROM mp_preapprovals WHERE preapproval_id=?", (info["id"],)).fetchone()
+    pre_id = mp.valid_id(pre.get("id"))
+    existing = conn.execute("SELECT * FROM mp_preapprovals WHERE preapproval_id=?", (pre_id,)).fetchone() if pre_id else None
+    info = validate_preapproval(pre, existing)
     business_id = existing["business_id"] if existing and existing["business_id"] else None
     if business_id and business_hint and business_hint != business_id:
         raise HTTPException(409, "Esa suscripción de Mercado Pago ya está asociada a otro negocio.")
@@ -289,6 +302,54 @@ def sync_authorized_payment(conn: sqlite3.Connection, payment: dict) -> dict:
         raise
     conn.execute("UPDATE business_subscriptions SET mp_preapproval_id=? WHERE business_id=?", (preapproval_id, business_id))
     return {"result": "payment_applied", "businessId": business_id, "previousPreapproval": previous, "planId": link["plan_id"]}
+
+
+def register_own_preapproval(conn: sqlite3.Connection, preapproval_id: str, business_id: str, plan_id: str, with_trial: bool) -> None:
+    """Registra una suscripción creada por este backend con el formulario propio (plan y negocio conocidos)."""
+    conn.execute(
+        "INSERT INTO mp_preapprovals (preapproval_id,business_id,plan_id,has_trial,created_here,status) VALUES (?,?,?,?,1,'created') "
+        "ON CONFLICT(preapproval_id) DO NOTHING",
+        (preapproval_id, business_id, plan_id, int(with_trial)),
+    )
+
+
+def sync_payment(conn: sqlite3.Connection, payment: dict) -> dict:
+    """Aplica un pago único (PSE, Efecty, tarjeta…) ya consultado en la API. Dentro de una transacción.
+
+    El negocio y el plan salen del intento de pago (external_reference), nunca del navegador.
+    Los cobros de una suscripción también llegan como "payment": su referencia MP-PAY-<id> es la
+    misma que usa sync_authorized_payment, así que nunca suman dos periodos.
+    """
+    status = str(payment.get("status") or "").lower()
+    reference = mp.valid_id(payment.get("external_reference"))
+    intent = conn.execute("SELECT * FROM subscription_checkout_intents WHERE id=?", (reference,)).fetchone() if reference and reference.startswith("CHK") else None
+    if not intent or intent["plan_id"] not in SUBSCRIPTION_PLANS:
+        return {"result": "unlinked_payment", "businessId": None, "previousPreapproval": None}
+    business_id = intent["business_id"]
+    if status != "approved":
+        return {"result": f"payment_{status or 'unknown'}", "businessId": business_id, "previousPreapproval": None}
+    plan = SUBSCRIPTION_PLANS[intent["plan_id"]]
+    amount = _amount(payment.get("transaction_amount"))
+    currency = str(payment.get("currency_id") or "").upper()
+    if currency != "COP" or amount is None or amount + 0.5 < plan["priceCOP"]:
+        logger.warning("Pago de Mercado Pago con valor o moneda inesperados (negocio %s)", business_id)
+        return {"result": "amount_mismatch", "businessId": business_id, "previousPreapproval": None}
+    payment_id = mp.valid_id(payment.get("id"))
+    if not payment_id:
+        return {"result": "missing_payment_id", "businessId": business_id, "previousPreapproval": None}
+    row = _row(conn, business_id)
+    # Un pago de otro plan reemplaza la suscripción automática anterior (para no cobrar dos veces).
+    previous = row["mp_preapproval_id"] if row["mp_preapproval_id"] and row["plan_id"] != intent["plan_id"] else None
+    try:
+        apply_verified_payment(conn, business_id, intent["plan_id"], f"MP-PAY-{payment_id}", MP_RECORDED_BY, int(round(amount)))
+    except HTTPException as exc:
+        if exc.status_code == 409:
+            return {"result": "duplicate", "businessId": business_id, "previousPreapproval": None}
+        raise
+    conn.execute("UPDATE subscription_checkout_intents SET used_at=COALESCE(used_at,?) WHERE id=?", (_iso(_now()), intent["id"]))
+    if previous:
+        conn.execute("UPDATE business_subscriptions SET mp_preapproval_id=NULL WHERE business_id=?", (business_id,))
+    return {"result": "payment_applied", "businessId": business_id, "previousPreapproval": previous, "planId": intent["plan_id"]}
 
 
 def cancel_previous_preapproval(business_id: str, preapproval_id: str | None) -> bool:

@@ -77,6 +77,11 @@ MERCADOPAGO_ACCESS_TOKEN = os.getenv("MERCADOPAGO_ACCESS_TOKEN", "").strip()
 # Clave secreta de la sección Webhooks de la aplicación: valida la cabecera x-signature.
 # Sin ella el webhook responde 503 (falla cerrado) y la activación queda manual.
 MERCADOPAGO_WEBHOOK_SECRET = os.getenv("MERCADOPAGO_WEBHOOK_SECRET", "").strip()
+# Public Key (APP_USR-... o TEST-...): es pública por diseño; la usa el formulario de pago
+# incrustado (Checkout Bricks) en el navegador. Se entrega por la API, no se compila en la web.
+MERCADOPAGO_PUBLIC_KEY = os.getenv("MERCADOPAGO_PUBLIC_KEY", "").strip()
+# URL pública HTTPS de la app (p. ej. https://app.managerstock.co): retorno de PSE y de la suscripción.
+PUBLIC_APP_URL = os.getenv("MANAGER_STOCK_PUBLIC_URL", "").strip().rstrip("/")
 MERCADOPAGO_API_BASE = "https://api.mercadopago.com"
 MERCADOPAGO_ALLOWED_LINK_HOSTS = frozenset({
     "www.mercadopago.com.co", "mercadopago.com.co", "www.mercadopago.com", "mercadopago.com",

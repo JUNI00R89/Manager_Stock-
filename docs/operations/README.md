@@ -3,6 +3,9 @@
 Runbooks y procedimientos: instalación, arranque, copias de seguridad,
 creación del SUPERADMIN, datos de demostración y despliegue.
 
+- Publicar en internet: [despliegue.md](despliegue.md)
+- Suscripciones y pagos con Mercado Pago: [suscripciones-mercadopago.md](suscripciones-mercadopago.md)
+
 ## Backend en desarrollo (Windows)
 
 ```powershell
