@@ -56,6 +56,12 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 - Clientes con historial de compras y preparación de facturación electrónica
   (borradores internos; la emisión ante la DIAN queda pendiente de un
   proveedor tecnológico, ver `docs/facturacion-colombia.md`).
+- Proveedores con los productos que suministran, y órdenes de compra que al
+  recibirse suman existencias y promedian el costo (costo promedio ponderado).
+- Bodega: entradas, salidas, mermas con motivo, ajustes, lotes y vencimientos,
+  ubicaciones, traslados entre ubicaciones, conteos físicos a ciegas con
+  aprobación de un encargado, historial de movimientos, resumen, alertas,
+  reportes, sugerencias de reposición y configuración.
 - Migraciones SQL numeradas 001 a 008 con control de versión y checksum.
 - Copias de seguridad verificadas, automáticas cada día y antes de migrar,
   y script de restauración.
@@ -67,6 +73,8 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
   referencias de pago únicas).
 
 ### Fixed
+- El Resumen de bodega ya no falla con error 500 al cargar los movimientos
+  recientes.
 - Crear empleados cuenta el límite del plan en la misma transacción.
 - Referencias de pago repetidas con otro formato («mp 0202») se rechazan, y
   renovar con una solicitud pendiente ya no la borra.

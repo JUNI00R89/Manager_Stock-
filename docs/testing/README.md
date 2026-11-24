@@ -50,6 +50,9 @@ Cada `test_*.py` es un script que usa su propia base SQLite temporal;
 | `test_commerce.py` | Clientes, borradores de facturación y devoluciones | 6 |
 | `test_cashier_customers.py` | Qué puede hacer el cajero con los clientes | 6 |
 | `test_sales_review_findings.py` | Idempotencia de ventas y anulación en turno cerrado (hallazgos #3 y #4) | 6 |
+| `test_inventory_cost.py` | Costo promedio ponderado en entradas y órdenes de compra | 7 |
+| `test_business_type_cleanup.py` | Limpieza al cambiar el tipo de negocio con ubicaciones en uso | 7 |
+| `test_inventory_overview.py` | Resumen de bodega con movimientos recientes y validación de `offset` | 7 |
 | `test_subscriptions.py` | Solicitud, confirmación, renovación anticipada y mensual, referencias duplicadas, vencimientos, cancelación y links de pago | 4 |
 
 ## Pruebas del frontend
@@ -69,6 +72,7 @@ y `src/test/setup.ts`.
 | `utils/restaurantStorage.test.ts` | Almacenamiento local por negocio | 4b |
 | `components/ImportProductsDialog.test.tsx` | Diálogo para importar productos | 5 |
 | `utils/{csv,paymentLabel,quickCash}.test.ts` | Exportar CSV, etiquetas de pago y billetes rápidos | 6 |
+| `pages/warehouse/shared.test.ts` | Utilidades compartidas de las pantallas de bodega | 7 |
 | `pages/Subscription.test.ts` | Solo se aceptan links de pago https | 4 |
 | `pages/secureContext.test.ts` | Ninguna página usa `crypto.randomUUID()` directo (red local sin HTTPS) | 3 |
 | `utils/*.test.ts` | Errores, notificaciones, formato COP, imágenes, pronóstico de ingresos, riesgo de productos | 3 |

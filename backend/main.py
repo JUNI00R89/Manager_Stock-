@@ -30,8 +30,14 @@ from backend.routers import (
     business,
     cash,
     catalog,
+    inventory,
+    inventory_counts,
+    inventory_reports,
+    inventory_transfers,
+    purchase_orders,
     sales,
     subscriptions,
+    suppliers,
     support,
     system,
 )
@@ -121,7 +127,9 @@ app.middleware("http")(authenticate_and_authorize)
 # system, catalog, sales, suppliers, inventory, purchase_orders, inventory_counts,
 # inventory_transfers, inventory_reports, cash, hotel, services, orders, tables, recipes.
 for module in (
-    auth, business, subscriptions, support, system, catalog, sales, cash,
+    auth, business, subscriptions, support, system, catalog, sales, suppliers,
+    inventory, purchase_orders, inventory_counts, inventory_transfers,
+    inventory_reports, cash,
 ):
     app.include_router(module.router)
 
@@ -131,9 +139,17 @@ from backend.core.context import current_business_id, current_identity
 from backend.core.db import audit
 from backend.core.security import has_permission
 from backend.schemas import PaymentPartPayload
-from backend.services.inventory import add_product_stock, validate_product_quantity
+from backend.services.inventory import (
+    add_product_stock,
+    consume_product_stock,
+    current_operator,
+    fetch_inventory_product,
+    new_inventory_operation,
+    validate_product_quantity,
+)
 from backend.services.sales import get_sale
 from backend.services.cash import cash_session_out
-from backend import commerce, returns
-for domain in (commerce, returns):
+from backend.routers.inventory_counts import physical_count_out
+from backend import commerce, returns, count_reviews
+for domain in (commerce, returns, count_reviews):
     app.include_router(domain.router)
