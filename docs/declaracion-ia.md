@@ -98,3 +98,14 @@ autor (ver `CONTRIBUTING.md`).
 | Validación humana | |
 | Limitaciones | |
 | Responsabilidad | Frank Junior Benítez Mosquera (catálogo); Miguel Ángel Castilla Bedoya (formulario de producto y recorte de fotos) |
+
+### Etapa 6 — `feat/ventas-caja`
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Lista de archivos y dependencias de ventas, caja, clientes, facturación y devoluciones; revisión de autoría con Frank (en el historial del prototipo todo figura con su correo); copia sin cambios en commits separados por autor; registro en `backend/main.py` (incluye los nombres que `commerce.py` y `returns.py` leen de `main`) y en `routes.tsx`; prueba nueva `test_sales_review_findings.py`; verificación en el navegador integrado; documentación. |
+| Autoría | **Fabián Marín Montoya**: backend de ventas, caja y devoluciones (`routers/{sales,cash}.py`, `services/{sales,cash}.py`, `returns.py`), clientes y facturación (`commerce.py`, `docs/facturacion-colombia.md`, páginas `Customers`, `Billing`, `CustomerPicker`) y sus pruebas. **Miguel Ángel Castilla Bedoya**: punto de venta (`POS.tsx`, `BarcodeScanner.tsx`, `SavedCarts.tsx`, `quickCash.ts`). **Frank Junior Benítez Mosquera**: páginas de ventas, detalle, nueva venta, reportes y alertas, utilidades CSV y de pagos, registro en `main.py` y rutas, prueba de los hallazgos #3 y #4 y documentación. |
+| Partes afectadas | Copiados sin cambios: los archivos listados en «Autoría» y las pruebas `test_cash_sessions`, `test_custom_roles`, `test_flow_sale_cash_report`, `test_pagos_locales`, `test_return_permissions`, `test_commerce`, `test_cashier_customers`, `csv.test.ts`, `paymentLabel.test.ts`, `quickCash.test.ts`. Modificados: `backend/main.py` y `src/app/routes.tsx` (solo registro). Nuevo: `backend/tests/test_sales_review_findings.py`. También `ATTRIBUTIONS.md`, `docs/*`, `CHANGELOG.md`. |
+| Validación humana | |
+| Limitaciones | |
+| Responsabilidad | Fabián Marín Montoya (ventas, caja y clientes); Miguel Ángel Castilla Bedoya (punto de venta) |

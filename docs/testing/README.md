@@ -42,6 +42,14 @@ Cada `test_*.py` es un script que usa su propia base SQLite temporal;
 | `test_product_import_parse.py` | Lectura de Excel y CSV para importar productos | 5 |
 | `test_product_import.py` | Vista previa e importación de productos | 5 |
 | `test_sku_auto.py` | SKU generado por categoría cuando viene vacío | 5 |
+| `test_cash_sessions.py` | Turnos de caja: apertura, ventas del cajero y cierre | 6 |
+| `test_custom_roles.py` | Roles personalizados en ventas | 6 |
+| `test_flow_sale_cash_report.py` | Flujo completo: abrir caja, vender, stock, cierre cuadrado y panel | 6 |
+| `test_pagos_locales.py` | Pagos con Nequi, Daviplata, Bre-B y referencia | 6 |
+| `test_return_permissions.py` | Las devoluciones exigen `sales.cancel` | 6 |
+| `test_commerce.py` | Clientes, borradores de facturación y devoluciones | 6 |
+| `test_cashier_customers.py` | Qué puede hacer el cajero con los clientes | 6 |
+| `test_sales_review_findings.py` | Idempotencia de ventas y anulación en turno cerrado (hallazgos #3 y #4) | 6 |
 | `test_subscriptions.py` | Solicitud, confirmación, renovación anticipada y mensual, referencias duplicadas, vencimientos, cancelación y links de pago | 4 |
 
 ## Pruebas del frontend
@@ -60,6 +68,7 @@ y `src/test/setup.ts`.
 | `services/desktopAccounts.test.ts` | Estado de cuenta y roles en modo escritorio | 4b |
 | `utils/restaurantStorage.test.ts` | Almacenamiento local por negocio | 4b |
 | `components/ImportProductsDialog.test.tsx` | Diálogo para importar productos | 5 |
+| `utils/{csv,paymentLabel,quickCash}.test.ts` | Exportar CSV, etiquetas de pago y billetes rápidos | 6 |
 | `pages/Subscription.test.ts` | Solo se aceptan links de pago https | 4 |
 | `pages/secureContext.test.ts` | Ninguna página usa `crypto.randomUUID()` directo (red local sin HTTPS) | 3 |
 | `utils/*.test.ts` | Errores, notificaciones, formato COP, imágenes, pronóstico de ingresos, riesgo de productos | 3 |

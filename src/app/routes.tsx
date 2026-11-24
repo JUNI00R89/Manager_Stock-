@@ -9,6 +9,14 @@ const BusinessSetup = lazy(() => import('./pages/BusinessSetup').then(module => 
 const Dashboard = lazy(() => import('./pages/Dashboard').then(module => ({ default: module.Dashboard })));
 const Products = lazy(() => import('./pages/Products').then(module => ({ default: module.Products })));
 const NewProduct = lazy(() => import('./pages/NewProduct').then(module => ({ default: module.NewProduct })));
+const Sales = lazy(() => import('./pages/Sales').then(module => ({ default: module.Sales })));
+const NewSale = lazy(() => import('./pages/NewSale').then(module => ({ default: module.NewSale })));
+const SaleDetail = lazy(() => import('./pages/SaleDetail').then(module => ({ default: module.SaleDetail })));
+const POS = lazy(() => import('./pages/POS').then(module => ({ default: module.POS })));
+const Notifications = lazy(() => import('./pages/Notifications').then(module => ({ default: module.Notifications })));
+const Reports = lazy(() => import('./pages/Reports').then(module => ({ default: module.Reports })));
+const Customers = lazy(() => import('./pages/Customers').then(module => ({ default: module.Customers })));
+const Billing = lazy(() => import('./pages/Billing').then(module => ({ default: module.Billing })));
 const Subscription = lazy(() => import('./pages/Subscription').then(module => ({ default: module.Subscription })));
 const Settings = lazy(() => import('./pages/Settings').then(module => ({ default: module.Settings })));
 const UsersRoles = lazy(() => import('./pages/UsersRoles').then(module => ({ default: module.UsersRoles })));
@@ -199,10 +207,18 @@ export const router = createBrowserRouter([
     errorElement: <RouteErrorFallback />,
     children: [
       { path: 'dashboard', element: <Dashboard /> },
+      { path: 'pos', element: <POS /> },
+      { path: 'sales', element: <Sales /> },
+      { path: 'sales/new', element: <NewSale /> },
+      { path: 'sales/:id', element: <SaleDetail /> },
+      { path: 'reports', element: <Reports /> },
       { path: 'activity', element: <ActivityLog /> },
       { path: 'products', element: <Products /> },
       { path: 'products/new', element: <NewProduct /> },
       { path: 'products/:id/edit', element: <NewProduct /> },
+      { path: 'customers', element: <Customers /> },
+      { path: 'billing', element: <Billing /> },
+      { path: 'notifications', element: <Notifications /> },
       { path: 'users-roles', element: <UsersRoles /> },
       { path: 'subscription', element: <Subscription /> },
       { path: 'settings', element: <Settings /> },

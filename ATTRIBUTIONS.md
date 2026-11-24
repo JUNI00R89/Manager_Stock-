@@ -13,6 +13,7 @@ La lista completa de dependencias y versiones está en `package.json`,
 | lucide-react (iconos) | npm | ISC | Sí | No |
 | Recharts | npm | MIT | Sí | No |
 | Firebase JS SDK | npm | Apache-2.0 | Sí | Sí, al distribuir |
+| ZXing (`@zxing/library`, lectura de códigos de barras; se carga desde CDN) | jsdelivr / unpkg | Apache-2.0 | Sí | Sí, al distribuir |
 | FastAPI, Uvicorn, HTTPX | PyPI | MIT / BSD-3-Clause | Sí | No |
 | openpyxl (leer y crear Excel) | PyPI | MIT | Sí | No |
 | Prettier (formato, solo desarrollo) | npm | MIT | Sí | No |

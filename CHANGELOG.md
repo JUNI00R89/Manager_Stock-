@@ -47,6 +47,15 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 - Catálogo: productos con categorías por tipo de negocio, fotos, SKU
   automático por categoría cuando viene vacío, archivado e importación de
   productos nuevos desde Excel o CSV con vista previa y plantilla.
+- Ventas y caja: turnos con efectivo esperado y diferencia, ventas con
+  descuentos, impuesto y pagos mixtos, pagos locales (Nequi, Daviplata, Bre-B)
+  con referencia, devoluciones parciales y anulación solo en turnos abiertos.
+- Punto de venta con escáner de códigos, carritos guardados, billetes rápidos
+  y atajos de teclado; listado, detalle y registro manual de ventas,
+  reportes con exportación CSV y centro de alertas.
+- Clientes con historial de compras y preparación de facturación electrónica
+  (borradores internos; la emisión ante la DIAN queda pendiente de un
+  proveedor tecnológico, ver `docs/facturacion-colombia.md`).
 - Migraciones SQL numeradas 001 a 008 con control de versión y checksum.
 - Copias de seguridad verificadas, automáticas cada día y antes de migrar,
   y script de restauración.
@@ -80,6 +89,8 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 - El CI exige que pasen las pruebas de backend y de frontend y que compile el build.
 
 ### Security
+- La clave idempotente de una venta queda ligada a su contenido y a su
+  usuario (hallazgo P1 #3), y no se anulan ventas de turnos cerrados (P2 #4).
 - Cambiar la existencia al editar un producto exige `inventory.adjust`
   (hallazgo P1 #1).
 - Informe de hallazgos de seguridad y calidad del 15 de noviembre
