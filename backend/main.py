@@ -87,6 +87,8 @@ async def maintenance_worker() -> None:
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     prepare_database()
+    from backend.core.bootstrap import bootstrap_superadmin
+    bootstrap_superadmin()
     import os
     from backend.core.config import DB_PATH
     from backend.backups import backup_worker

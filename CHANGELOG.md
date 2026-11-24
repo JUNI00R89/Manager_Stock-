@@ -24,6 +24,8 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 - Despliegue en producción: `Dockerfile` (web + API en un servicio, volumen
   `/data`, usuario sin root), cabeceras de seguridad y guía
   `docs/operations/despliegue.md` (Railway recomendado).
+- Prueba gratis en Render (`render.yaml`) con guía paso a paso y pagos de prueba
+  (`docs/operations/prueba-gratis.md`); SUPERADMIN inicial desde variables de entorno.
 
 ### Removed
 - Plan Gratis. Un negocio sin plan vigente queda en solo lectura; el plan
