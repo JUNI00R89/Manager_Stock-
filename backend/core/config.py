@@ -26,26 +26,61 @@ CURRENCY = "COP"
 DEFAULT_TAX_RATE = 0.19
 
 
+# --- Planes de suscripción ----------------------------------------------------
+# No hay plan gratis: un negocio sin plan vigente queda en "Sin plan" (solo lectura).
+# El plan más barato (Emprendedor) incluye 1 mes de prueba gratis, una sola vez
+# por negocio y por cuenta de Mercado Pago.
+#
+# "features" son las funciones que el backend habilita por plan (ver PLAN_FEATURE_ROUTES
+# en backend/core/plans.py). Cada plan incluye todo lo del plan anterior.
+CORE_FEATURES = ("pos", "inventory", "catalog", "customers", "suppliers", "cash", "reports_basic")
+BUSINESS_FEATURES = CORE_FEATURES + ("custom_roles", "product_import", "purchasing")
+ENTERPRISE_FEATURES = BUSINESS_FEATURES + ("transfers", "inventory_counts", "audit_log", "priority_support")
+
+# Estado sin plan: se puede consultar la información y gestionar la suscripción, pero
+# no registrar operaciones. Nunca se puede "solicitar" ni pagar.
+NO_PLAN_ID = "none"
+NO_PLAN = {"id": NO_PLAN_ID, "name": "Sin plan", "priceCOP": 0, "maxUsers": 1, "maxProducts": 0,
+           "trialDays": 0, "features": [], "selectable": False}
+
 SUBSCRIPTION_PLANS = {
-    "free": {"id": "free", "name": "Gratis", "priceCOP": 0, "maxUsers": 1, "maxProducts": 100},
-    "entrepreneur": {"id": "entrepreneur", "name": "Emprendedor", "priceCOP": 39900, "maxUsers": 3, "maxProducts": 1000},
-    "business": {"id": "business", "name": "Negocio", "priceCOP": 79900, "maxUsers": 10, "maxProducts": 5000},
-    "enterprise": {"id": "enterprise", "name": "Empresarial", "priceCOP": 149900, "maxUsers": 25, "maxProducts": 20000},
+    "entrepreneur": {"id": "entrepreneur", "name": "Emprendedor", "priceCOP": 39900, "maxUsers": 3, "maxProducts": 1000,
+                     "trialDays": 30, "features": list(CORE_FEATURES), "selectable": True},
+    "business": {"id": "business", "name": "Negocio", "priceCOP": 79900, "maxUsers": 10, "maxProducts": 5000,
+                 "trialDays": 0, "features": list(BUSINESS_FEATURES), "selectable": True},
+    "enterprise": {"id": "enterprise", "name": "Empresarial", "priceCOP": 149900, "maxUsers": 25, "maxProducts": 20000,
+                   "trialDays": 0, "features": list(ENTERPRISE_FEATURES), "selectable": True},
 }
+PAID_PLAN_IDS = tuple(SUBSCRIPTION_PLANS)
 
 
-# --- Links de pago de las suscripciones (Mercado Pago) ----------------------
-# PENDIENTE: pega aquí el link de suscripción de cada plan cuando lo tengas,
-# entre las comillas. Mientras un link esté vacío, la app no muestra el botón de
-# pago de ese plan y el propietario solo registra la solicitud.
-# Solo se aceptan links https://; cualquier otro valor se ignora.
-# También se pueden definir sin tocar el código con las variables de entorno
-# MANAGER_STOCK_PAYMENT_LINK_ENTREPRENEUR / _BUSINESS / _ENTERPRISE.
+# --- Mercado Pago -------------------------------------------------------------
+# Todo se configura con variables de entorno del proceso de uvicorn; NUNCA en el
+# código ni en variables VITE_ (quedarían visibles en el navegador).
+#
+# Links de suscripción: el link que entrega Mercado Pago al crear cada plan
+# (https://www.mercadopago.com.co/subscriptions/checkout?preapproval_plan_id=...).
+# El preapproval_plan_id se extrae del link y se usa para verificar que cada pago
+# corresponde al plan correcto. Solo se aceptan dominios de Mercado Pago.
+#   "entrepreneur"          -> Emprendedor CON 1 mes de prueba gratis (primer suscripción)
+#   "entrepreneur_no_trial" -> Emprendedor SIN prueba (negocios que ya la usaron)
 SUBSCRIPTION_PAYMENT_LINKS = {
-    "entrepreneur": os.getenv("MANAGER_STOCK_PAYMENT_LINK_ENTREPRENEUR", ""),  # Manager Stock · Emprendedor ($39.900)
-    "business": os.getenv("MANAGER_STOCK_PAYMENT_LINK_BUSINESS", ""),          # Manager Stock · Negocio ($79.900)
-    "enterprise": os.getenv("MANAGER_STOCK_PAYMENT_LINK_ENTERPRISE", ""),      # Manager Stock · Empresarial ($149.900)
+    "entrepreneur": os.getenv("MANAGER_STOCK_PAYMENT_LINK_ENTREPRENEUR", ""),
+    "entrepreneur_no_trial": os.getenv("MANAGER_STOCK_PAYMENT_LINK_ENTREPRENEUR_NO_TRIAL", ""),
+    "business": os.getenv("MANAGER_STOCK_PAYMENT_LINK_BUSINESS", ""),
+    "enterprise": os.getenv("MANAGER_STOCK_PAYMENT_LINK_ENTERPRISE", ""),
 }
+# Access token de PRODUCCIÓN (APP_USR-...) de la aplicación de Mercado Pago. Solo
+# lo usa el backend para consultar suscripciones y pagos y cancelar la anterior
+# al cambiar de plan. Nunca se envía al navegador ni se escribe en logs.
+MERCADOPAGO_ACCESS_TOKEN = os.getenv("MERCADOPAGO_ACCESS_TOKEN", "").strip()
+# Clave secreta de la sección Webhooks de la aplicación: valida la cabecera x-signature.
+# Sin ella el webhook responde 503 (falla cerrado) y la activación queda manual.
+MERCADOPAGO_WEBHOOK_SECRET = os.getenv("MERCADOPAGO_WEBHOOK_SECRET", "").strip()
+MERCADOPAGO_API_BASE = "https://api.mercadopago.com"
+MERCADOPAGO_ALLOWED_LINK_HOSTS = frozenset({
+    "www.mercadopago.com.co", "mercadopago.com.co", "www.mercadopago.com", "mercadopago.com",
+})
 
 
 DEFAULT_CATEGORY_PRESETS: dict[str, list[str]] = {

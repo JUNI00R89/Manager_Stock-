@@ -26,6 +26,7 @@ import { toast } from 'sonner';
 import { toastError } from '../utils/notifications';
 import { ConfirmActionDialog } from '../components/ConfirmActionDialog';
 import { useAuth } from '../context/AuthContext';
+import { PlanLockedCard, usePlanFeatures } from '../components/PlanGate';
 import {
   createBusinessUser,
   createCustomRole,
@@ -111,10 +112,19 @@ export function UsersRoles() {
   const [updatingUserId, setUpdatingUserId] = useState<string | null>(null);
   const [statusTarget, setStatusTarget] = useState<BusinessUserRecord | null>(null);
 
+  const { has: planHas } = usePlanFeatures();
+  const customRolesAllowed = planHas('custom_roles');
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      const [nextUsers, nextRoles] = await Promise.all([getBusinessUsers(), getCustomRoles()]);
+      // Los roles personalizados son del plan Negocio en adelante: sin ellos la lista de usuarios sigue funcionando.
+      const [nextUsers, nextRoles] = await Promise.all([
+        getBusinessUsers(),
+        getCustomRoles().catch(error => {
+          if ((error as { status?: number })?.status === 402) return [];
+          throw error;
+        }),
+      ]);
       setUsers(nextUsers);
       setCustomRoles(nextRoles);
     } catch (error) {
@@ -382,7 +392,8 @@ export function UsersRoles() {
           </Card>
         </div>
 
-        {showRoleForm && canCreateAdmin && (
+        {showRoleForm && canCreateAdmin && !customRolesAllowed && <PlanLockedCard feature="custom_roles" compact />}
+        {showRoleForm && canCreateAdmin && customRolesAllowed && (
           <Card className="rounded-2xl border-border/70 p-5 sm:p-6">
             <div className="mb-5 flex items-center gap-3">
               <div className="rounded-xl bg-[var(--brand-soft)] p-3 text-[var(--brand-primary)]">

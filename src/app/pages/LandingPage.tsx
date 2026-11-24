@@ -18,6 +18,18 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { getSubscriptionPlans, type SubscriptionPlanRecord } from '../services/dataService';
+import { FEATURE_LABELS } from '../utils/plans';
+
+/** Lo que agrega cada plan frente al anterior (el primero muestra lo esencial). */
+function planHighlights(plans: SubscriptionPlanRecord[], index: number): string[] {
+  const features = plans[index]?.features ?? [];
+  if (index === 0) return ['Punto de venta, caja y clientes', 'Inventario con lotes y alertas', 'Dashboard y reportes'];
+  const previous = new Set(plans[index - 1]?.features ?? []);
+  return [
+    `Todo lo de ${plans[index - 1]?.name}`,
+    ...features.filter(f => !previous.has(f)).map(f => FEATURE_LABELS[f]),
+  ];
+}
 import { Link } from 'react-router';
 
 const features = [
@@ -376,48 +388,62 @@ export function LandingPage() {
             Un plan para cada etapa.
           </h2>
           <p className="mt-4 leading-7 text-slate-600">
-            Precios iniciales en COP. La selección de planes de pago requiere que se habilite y confirme un proveedor de
-            pagos; esta página no realiza cobros.
+            Precios en COP, cobro mensual automático con Mercado Pago y sin permanencia. El plan Emprendedor incluye 1
+            mes gratis.
           </p>
         </div>
         {publicPlans.length ? (
-          <div className="mt-9 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {publicPlans.map((plan, index) => (
-              <article
-                key={plan.id}
-                className={`flex flex-col rounded-2xl border bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-lg ${index === 2 ? 'border-[var(--brand-primary)] ring-1 ring-[var(--brand-primary)]/20' : 'border-slate-200'}`}
-              >
-                <p className="text-sm font-semibold text-slate-600">{plan.name}</p>
-                <p className="mt-4 text-3xl font-bold text-slate-950">
-                  {new Intl.NumberFormat('es-CO', {
-                    style: 'currency',
-                    currency: 'COP',
-                    maximumFractionDigits: 0,
-                  }).format(plan.priceCOP)}
-                  <span className="text-xs font-medium text-slate-500"> / mes</span>
-                </p>
-                <ul className="mt-5 flex-1 space-y-3 text-sm text-slate-600">
-                  <li className="flex gap-2">
-                    <Check size={16} className="shrink-0 text-emerald-600" />
-                    Hasta {plan.maxProducts.toLocaleString('es-CO')} productos activos
-                  </li>
-                  <li className="flex gap-2">
-                    <Check size={16} className="shrink-0 text-emerald-600" />
-                    Hasta {plan.maxUsers} usuarios incluyendo propietario
-                  </li>
-                  <li className="flex gap-2">
-                    <Check size={16} className="shrink-0 text-emerald-600" />
-                    Módulos según tipo de negocio y permisos
-                  </li>
-                </ul>
-                <Link
-                  to="/login"
-                  className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--brand-primary)] px-4 py-3 text-sm font-semibold text-white transition hover:brightness-95"
+          <div className="mt-9 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {publicPlans
+              .filter(plan => plan.id !== 'none')
+              .map((plan, index) => (
+                <article
+                  key={plan.id}
+                  className={`flex flex-col rounded-2xl border bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-lg ${index === 1 ? 'border-[var(--brand-primary)] ring-1 ring-[var(--brand-primary)]/20' : 'border-slate-200'}`}
                 >
-                  Consultar plan <ArrowRight size={16} />
-                </Link>
-              </article>
-            ))}
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-slate-600">{plan.name}</p>
+                    {plan.trialDays ? (
+                      <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                        1 mes gratis
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="mt-4 text-3xl font-bold text-slate-950">
+                    {new Intl.NumberFormat('es-CO', {
+                      style: 'currency',
+                      currency: 'COP',
+                      maximumFractionDigits: 0,
+                    }).format(plan.priceCOP)}
+                    <span className="text-xs font-medium text-slate-500"> / mes</span>
+                  </p>
+                  <ul className="mt-5 flex-1 space-y-3 text-sm text-slate-600">
+                    <li className="flex gap-2">
+                      <Check size={16} className="shrink-0 text-emerald-600" />
+                      Hasta {plan.maxProducts.toLocaleString('es-CO')} productos activos
+                    </li>
+                    <li className="flex gap-2">
+                      <Check size={16} className="shrink-0 text-emerald-600" />
+                      Hasta {plan.maxUsers} usuarios incluyendo propietario
+                    </li>
+                    {planHighlights(
+                      publicPlans.filter(item => item.id !== 'none'),
+                      index,
+                    ).map(label => (
+                      <li key={label} className="flex gap-2">
+                        <Check size={16} className="shrink-0 text-emerald-600" />
+                        {label}
+                      </li>
+                    ))}
+                  </ul>
+                  <Link
+                    to="/register"
+                    className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--brand-primary)] px-4 py-3 text-sm font-semibold text-white transition hover:brightness-95"
+                  >
+                    {plan.trialDays ? 'Probar gratis' : 'Elegir plan'} <ArrowRight size={16} />
+                  </Link>
+                </article>
+              ))}
           </div>
         ) : (
           <div className="mx-auto mt-8 max-w-lg rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-600">

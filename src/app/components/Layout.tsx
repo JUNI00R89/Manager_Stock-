@@ -43,6 +43,7 @@ import {
   ClipboardCheck,
   ArrowLeftRight,
   Boxes,
+  Lock,
 } from 'lucide-react';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
@@ -53,6 +54,8 @@ import { motion, AnimatePresence } from 'motion/react';
 import { canAccessPath, roleLabel } from '../security/permissions';
 import { toast } from 'sonner';
 import { toastError } from '../utils/notifications';
+import { PlanStatusBanner, usePlanFeatures } from './PlanGate';
+import { featureForPath } from '../utils/plans';
 
 // Continuidad visual entre navegaciones: en el shell persistente (AppShell) la
 // interfaz no se vuelve a montar y el indicador guarda su posición en el estado.
@@ -109,6 +112,12 @@ function LayoutShell({ children }: LayoutProps) {
   const [activeNavLabel, setActiveNavLabel] = useState<string | null>(null);
 
   const [lowStockCount, setLowStockCount] = useState(0);
+  // Las funciones que el plan no incluye se ven con candado (y llevan a la explicación).
+  const { has: planHas } = usePlanFeatures();
+  const lockedByPlan = (path: string) => {
+    const feature = featureForPath(path);
+    return feature ? !planHas(feature) : false;
+  };
   const [databaseConnected, setDatabaseConnected] = useState<boolean | null>(null);
 
   // El marco es persistente: el <main> no se remonta al navegar. Guardamos su
@@ -603,6 +612,9 @@ function LayoutShell({ children }: LayoutProps) {
                       >
                         <Icon size={22} className="flex-shrink-0 relative z-10" />
                         {!collapsed && <span className="flex-1 relative z-10">{item.label}</span>}
+                        {!collapsed && lockedByPlan(item.path) ? (
+                          <Lock size={14} aria-label="No incluido en tu plan" className="relative z-10 opacity-60" />
+                        ) : null}
                         {!collapsed && item.badge && item.badge > 0 ? (
                           <span className="pop-in bg-red-500 text-white text-[10px] h-5 min-w-5 flex items-center justify-center px-1 rounded-full relative z-10">
                             {item.badge}
@@ -786,6 +798,7 @@ function LayoutShell({ children }: LayoutProps) {
           <div
             className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 ${hideGlobalMobileNav ? 'pb-0' : 'pb-24'} lg:pb-6`}
           >
+            <PlanStatusBanner />
             {children}
           </div>
         </main>

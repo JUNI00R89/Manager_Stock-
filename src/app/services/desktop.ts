@@ -29,11 +29,14 @@ import type {
   ServiceProfessionalRecord,
   SubscriptionPaymentRecord,
   SubscriptionPlanRecord,
+  SubscriptionCheckoutRecord,
+  PlanFeaturesRecord,
   SupportCaseRecord,
   SupportMessageRecord,
   SuspensionStatusRecord,
 } from './dataService';
 import type { Product, Supplier } from '../utils/types';
+import { NO_PLAN, PLAN_CATALOG, planById } from '../utils/plans';
 
 export interface DesktopUser {
   id: string;
@@ -136,12 +139,8 @@ const SUPPORT_KEY = 'manager_stock_desktop_support_v1';
 const SUPPORT_CASES_KEY = 'manager_stock_desktop_support_cases_v1';
 const SUPPORT_MESSAGES_KEY = 'manager_stock_desktop_support_messages_v1';
 
-const PLANS: SubscriptionPlanRecord[] = [
-  { id: 'free', name: 'Gratis', priceCOP: 0, maxUsers: 1, maxProducts: 100 },
-  { id: 'entrepreneur', name: 'Emprendedor', priceCOP: 39900, maxUsers: 3, maxProducts: 1000 },
-  { id: 'business', name: 'Negocio', priceCOP: 79900, maxUsers: 10, maxProducts: 5000 },
-  { id: 'enterprise', name: 'Empresarial', priceCOP: 149900, maxUsers: 25, maxProducts: 20000 },
-];
+// Sin plan gratis: igual que backend/core/config.py.
+const PLANS: SubscriptionPlanRecord[] = PLAN_CATALOG;
 
 let seedCache: DesktopSeed | null = null;
 let seedRequest: Promise<DesktopSeed> | null = null;
@@ -523,15 +522,40 @@ function subscriptionFor(businessId: string): BusinessSubscriptionRecord {
     readJson<BusinessSubscriptionRecord | null>(subscriptionKey(businessId), null) ??
     seedCache?.businesses?.[businessId]?.subscription ??
     null;
-  if (saved) return applySubscriptionExpiry(businessId, saved);
-  return {
+  if (saved) return withPlanInfo(applySubscriptionExpiry(businessId, normalizeLegacyPlan(saved)));
+  return withPlanInfo({
     businessId,
-    plan: PLANS[0],
+    plan: NO_PLAN,
     status: 'active',
     pendingPlan: null,
     startedAt: null,
     expiresAt: null,
     updatedAt: null,
+  });
+}
+
+/** Registros guardados antes de quitar el plan gratis: "free" pasa a "Sin plan". */
+function normalizeLegacyPlan(record: BusinessSubscriptionRecord): BusinessSubscriptionRecord {
+  const planId = record.plan?.id as string | undefined;
+  const pendingId = record.pendingPlan?.id as string | undefined;
+  return {
+    ...record,
+    plan: planId === 'free' || !planId ? NO_PLAN : planById(planId),
+    pendingPlan: pendingId && pendingId !== 'free' ? planById(pendingId) : null,
+  };
+}
+
+function withPlanInfo(record: BusinessSubscriptionRecord): BusinessSubscriptionRecord {
+  const inForce = record.plan.id !== 'none' && (record.status === 'active' || record.status === 'pending_payment');
+  const plan = inForce ? record.plan : NO_PLAN;
+  return {
+    ...record,
+    plan,
+    inForce,
+    features: plan.features ?? [],
+    onTrial: false,
+    trialEndsAt: null,
+    mercadoPagoLinked: false,
   };
 }
 
@@ -541,11 +565,11 @@ function applySubscriptionExpiry(businessId: string, record: BusinessSubscriptio
   const expires = Date.parse(record.expiresAt);
   if (Number.isFinite(expires) && expires > Date.now()) return record;
   const now = new Date().toISOString();
-  // Con una renovación pendiente baja a Gratis, pero la solicitud se conserva.
+  // Con una renovación pendiente queda sin plan, pero la solicitud se conserva.
   const updated: BusinessSubscriptionRecord =
     record.status === 'pending_payment'
-      ? { ...record, plan: PLANS[0], expiresAt: null, updatedAt: now }
-      : { ...record, plan: PLANS[0], status: 'expired', pendingPlan: null, updatedAt: now };
+      ? { ...record, plan: NO_PLAN, expiresAt: null, updatedAt: now }
+      : { ...record, plan: NO_PLAN, status: 'expired', pendingPlan: null, updatedAt: now };
   writeJson(subscriptionKey(businessId), updated);
   return updated;
 }
@@ -571,7 +595,7 @@ function applyVerifiedSubscriptionPayment(
   paymentReference: string,
 ): BusinessSubscriptionRecord {
   const plan = PLANS.find(item => item.id === planId);
-  if (!plan || plan.priceCOP <= 0) throw new Error('Solo se pueden registrar pagos de planes de pago.');
+  if (!plan) throw new Error('Solo se pueden registrar pagos de planes de pago.');
   const reference = paymentReference.trim();
   if (reference.length < 4) throw new Error('Registra una referencia de pago verificada antes de activar el plan.');
   const payments = readSubscriptionPayments();
@@ -607,7 +631,7 @@ function applyVerifiedSubscriptionPayment(
     updatedAt: nowIso,
   };
   writeJson(subscriptionKey(businessId), updated);
-  return updated;
+  return withPlanInfo(updated);
 }
 
 export const desktop = {
@@ -1346,28 +1370,35 @@ export const desktop = {
       if (!seedCache) await ensureSeedLoaded();
       return subscriptionFor(businessId);
     },
-    async select(planId: SubscriptionPlanRecord['id']): Promise<BusinessSubscriptionRecord> {
+    async features(): Promise<PlanFeaturesRecord> {
+      const current = await this.current();
+      return {
+        planId: current.plan.id,
+        planName: current.plan.name,
+        inForce: Boolean(current.inForce),
+        features: current.features ?? [],
+        onTrial: false,
+        trialEndsAt: null,
+        expiresAt: current.expiresAt,
+        status: current.status,
+      };
+    },
+    /** En escritorio no hay pasarela: la solicitud queda pendiente hasta que SUPERADMIN registre el pago. */
+    async select(planId: PaidPlanId): Promise<SubscriptionCheckoutRecord> {
       const businessId = requireBusinessId();
       const plan = PLANS.find(item => item.id === planId);
       if (!plan) throw new Error('Plan no válido.');
       if (!seedCache) await ensureSeedLoaded();
       const current = subscriptionFor(businessId);
       const now = new Date().toISOString();
-      if (current.plan.id === plan.id && current.status === 'active') return current;
-      const updated: BusinessSubscriptionRecord =
-        plan.id === 'free'
-          ? {
-              ...current,
-              plan,
-              status: 'active',
-              pendingPlan: null,
-              startedAt: current.startedAt || now,
-              updatedAt: now,
-              expiresAt: null,
-            }
-          : { ...current, status: 'pending_payment', pendingPlan: plan, updatedAt: now };
+      const updated: BusinessSubscriptionRecord = {
+        ...current,
+        status: 'pending_payment',
+        pendingPlan: plan,
+        updatedAt: now,
+      };
       writeJson(subscriptionKey(businessId), updated);
-      return updated;
+      return { ...withPlanInfo(updated), checkoutUrl: null, checkoutWithTrial: false };
     },
   },
 
@@ -1484,7 +1515,7 @@ export const desktop = {
         const inForce = current.status === 'active' || current.status === 'pending_payment';
         const target =
           planId ??
-          (inForce && current.plan.priceCOP > 0 ? (current.plan.id as PaidPlanId) : undefined) ??
+          (inForce && current.plan.id !== 'none' ? (current.plan.id as PaidPlanId) : undefined) ??
           (lastSubscriptionPayment(businessId)?.planId as PaidPlanId | undefined);
         if (!target)
           throw new Error('Indica el plan pagado: el negocio no tiene un plan de pago vigente ni pagos anteriores.');
@@ -1496,6 +1527,8 @@ export const desktop = {
         });
         return updated;
       }
+      if (action === 'link_mercadopago')
+        throw new Error('La vinculación con Mercado Pago requiere el servidor; no está disponible sin conexión.');
       if (current.status !== 'pending_payment')
         throw new Error('No existe una solicitud de pago pendiente para este negocio.');
       const cancelledPlanId = current.pendingPlan?.id ?? null;

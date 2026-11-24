@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT))
 from fastapi.testclient import TestClient  # noqa: E402
 
 from backend.main import app  # noqa: E402
+from backend.tests.plan_support import activate_all_plans  # noqa: E402
 from backend.services.catalog import sku_prefix  # noqa: E402
 
 RETAIL = {"type": "retail", "name": "Tienda SKU", "currency": "COP", "taxRate": 0,
@@ -23,6 +24,7 @@ RETAIL = {"type": "retail", "name": "Tienda SKU", "currency": "COP", "taxRate": 
 
 def owner(client: TestClient, email: str) -> dict:
     token = client.post("/api/auth/register", json={"name": "Dueño SKU", "email": email, "password": "PruebaSegura123!"}).json()["access_token"]
+    activate_all_plans()
     headers = {"Authorization": f"Bearer {token}"}
     assert client.put("/api/business/config", headers=headers, json=RETAIL).status_code == 200
     return headers

@@ -1,80 +1,280 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+import logging
+from datetime import datetime, timedelta, timezone
 from typing import Literal
-from urllib.parse import urlparse
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from backend.core.config import SUBSCRIPTION_PAYMENT_LINKS, SUBSCRIPTION_PLANS
+from backend.core import config
+from backend.core.config import SUBSCRIPTION_PLANS
 from backend.core.context import current_business_id, current_identity
 from backend.core.db import audit, connection
-from backend.services.subscriptions import PLAN_IN_FORCE_STATES, apply_verified_payment, last_payment, subscription_for_business
+from backend.core.plans import FEATURE_LABELS, PLAN_IN_FORCE_STATES, parse_utc
+from backend.core.rate_limit import SlidingWindowLimiter, client_ip, too_many_attempts
+from backend.services import mercadopago as mp
+from backend.services.subscriptions import (
+    apply_verified_payment,
+    cancel_previous_preapproval,
+    create_checkout_intent,
+    last_payment,
+    open_intent,
+    subscription_for_business,
+    sync_authorized_payment,
+    sync_preapproval,
+    validate_preapproval,
+)
 
-
+logger = logging.getLogger("manager_stock.subscriptions")
 router = APIRouter()
 
+# Límites anti-abuso: confirmar un retorno consulta la API de Mercado Pago.
+confirmations_by_business = SlidingWindowLimiter(10, 3600)
+webhooks_by_ip = SlidingWindowLimiter(120, 60)
+MAX_WEBHOOK_BODY_BYTES = 16 * 1024
 
-def payment_url(plan_id: str) -> str | None:
-    """Link de pago configurado para el plan, solo si es un https:// bien formado."""
-    raw = (SUBSCRIPTION_PAYMENT_LINKS.get(plan_id) or "").strip()
-    parsed = urlparse(raw)
-    if parsed.scheme != "https" or not parsed.netloc or any(ch.isspace() for ch in raw):
-        return None
-    return raw
+
+def _public_plan(plan: dict) -> dict:
+    return {**plan, "featureLabels": [FEATURE_LABELS[f] for f in plan["features"] if f in FEATURE_LABELS]}
 
 
 @router.get("/api/subscription/plans")
 def list_subscription_plans():
-    return [{**plan, "paymentUrl": payment_url(plan["id"])} for plan in SUBSCRIPTION_PLANS.values()]
+    # Los links de pago ya no son públicos: cada pago se inicia con un intento ligado al negocio.
+    return [{**_public_plan(plan), "checkoutAvailable": bool(mp.configured_link(plan["id"]) or (plan["id"] == "entrepreneur" and mp.configured_link("entrepreneur_no_trial")))}
+            for plan in SUBSCRIPTION_PLANS.values()]
+
+
+def _require_owner() -> dict:
+    identity = current_identity()
+    if identity["role"] != "owner":
+        raise HTTPException(403, "Solo el propietario puede gestionar la suscripción.")
+    return identity
 
 
 @router.get("/api/subscription")
 def get_business_subscription():
-    identity = current_identity()
-    if identity["role"] != "owner":
-        raise HTTPException(403, "Solo el propietario puede consultar la suscripción del negocio.")
+    _require_owner()
     with connection() as conn:
         return subscription_for_business(conn, current_business_id())
 
 
+@router.get("/api/subscription/features")
+def get_subscription_features():
+    """Plan vigente y funciones habilitadas; lo consultan todos los roles para mostrar u ocultar módulos."""
+    with connection() as conn:
+        sub = subscription_for_business(conn, current_business_id())
+    return {"planId": sub["plan"]["id"], "planName": sub["plan"]["name"], "inForce": sub["inForce"], "features": sub["features"],
+            "onTrial": sub["onTrial"], "trialEndsAt": sub["trialEndsAt"], "expiresAt": sub["expiresAt"], "status": sub["status"]}
+
+
 class SubscriptionSelectionPayload(BaseModel):
-    planId: Literal["free", "entrepreneur", "business", "enterprise"]
+    planId: Literal["entrepreneur", "business", "enterprise"]
 
 
 @router.put("/api/subscription")
 def request_subscription_plan(payload: SubscriptionSelectionPayload):
-    identity = current_identity()
-    if identity["role"] != "owner":
-        raise HTTPException(403, "Solo el propietario puede gestionar la suscripción.")
+    """Registra la solicitud y devuelve el link de pago de Mercado Pago ligado a este negocio.
+
+    Nunca activa un plan: la activación ocurre solo cuando Mercado Pago confirma la
+    suscripción/cobro (webhook o confirmación de retorno verificada en su API) o
+    cuando SUPERADMIN registra un pago verificado.
+    """
+    identity = _require_owner()
     business_id = current_business_id()
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     plan = SUBSCRIPTION_PLANS[payload.planId]
     with connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
-        current = subscription_for_business(conn, business_id)
-        if payload.planId == "free":
-            conn.execute("INSERT INTO business_subscriptions (business_id,plan_id,status,pending_plan_id,started_at,expires_at,updated_at) VALUES (?, 'free','active',NULL,?,NULL,?) ON CONFLICT(business_id) DO UPDATE SET plan_id='free',status='active',pending_plan_id=NULL,started_at=excluded.started_at,expires_at=NULL,updated_at=excluded.updated_at", (business_id, now, now))
-            audit(conn, "subscription_plan_changed", "subscription", business_id, {"from": current["plan"]["id"], "to": "free"})
+        try:
+            current = subscription_for_business(conn, business_id)
+            if current["inForce"] and current["plan"]["id"] == payload.planId and current["mercadoPagoLinked"]:
+                # Evita una segunda suscripción (doble cobro mensual) del mismo plan.
+                raise HTTPException(409, f"Tu plan {plan['name']} ya se renueva automáticamente con Mercado Pago.")
+            conn.execute("UPDATE business_subscriptions SET status='pending_payment',pending_plan_id=?,updated_at=? WHERE business_id=?",
+                         (payload.planId, now, business_id))
+            checkout = create_checkout_intent(conn, business_id, payload.planId, identity["id"])
+            audit(conn, "subscription_payment_pending", "subscription", business_id,
+                  {"requestedPlan": payload.planId, "priceCOP": plan["priceCOP"], "withTrial": bool(checkout and checkout["withTrial"]),
+                   "checkout": "mercadopago" if checkout else "manual"})
             conn.commit()
-            return subscription_for_business(conn, business_id)
-        # Paid plan selection records a request only. It never pretends a payment has succeeded.
-        conn.execute("INSERT INTO business_subscriptions (business_id,plan_id,status,pending_plan_id,started_at,expires_at,updated_at) VALUES (?, 'free','pending_payment',?,?,NULL,?) ON CONFLICT(business_id) DO UPDATE SET status='pending_payment',pending_plan_id=excluded.pending_plan_id,updated_at=excluded.updated_at", (business_id, payload.planId, now, now))
-        audit(conn, "subscription_payment_pending", "subscription", business_id, {"requestedPlan": payload.planId, "priceCOP": plan["priceCOP"]})
-        conn.commit()
-        return subscription_for_business(conn, business_id)
+        except BaseException:
+            conn.rollback()
+            raise
+        result = subscription_for_business(conn, business_id)
+    return {**result, "checkoutUrl": checkout["url"] if checkout else None, "checkoutWithTrial": bool(checkout and checkout["withTrial"])}
 
+
+class MercadoPagoConfirmationPayload(BaseModel):
+    preapprovalId: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+
+
+@router.post("/api/subscription/mercadopago/confirm")
+def confirm_mercadopago_return(payload: MercadoPagoConfirmationPayload):
+    """Al volver de Mercado Pago (?preapproval_id=...), verifica la suscripción en la API y la asocia.
+
+    Requisitos: sesión del propietario, un intento de pago vigente del mismo plan para este
+    negocio y que la suscripción no pertenezca a otro negocio. El estado se lee de Mercado Pago,
+    no del navegador.
+    """
+    identity = _require_owner()
+    business_id = current_business_id()
+    wait = confirmations_by_business.acquire(business_id)
+    if wait:
+        raise too_many_attempts(wait, "Demasiadas confirmaciones de pago seguidas.")
+    if not mp.is_configured():
+        raise HTTPException(503, "La verificación automática con Mercado Pago no está configurada. El equipo verificará tu pago.")
+    try:
+        pre = mp.get_preapproval(payload.preapprovalId)
+    except mp.MercadoPagoError as exc:
+        raise HTTPException(502, "No se pudo verificar la suscripción con Mercado Pago. Intenta de nuevo en unos minutos.") from exc
+    payments = _approved_payments(payload.preapprovalId)
+    with connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            info = validate_preapproval(pre)
+            linked = conn.execute("SELECT business_id FROM mp_preapprovals WHERE preapproval_id=?", (info["id"],)).fetchone()
+            if not (linked and linked["business_id"] == business_id):
+                intent = open_intent(conn, business_id, info["planId"])
+                if not intent:
+                    raise HTTPException(409, "No hay un pago iniciado para ese plan desde este negocio. Pulsa «Pagar» de nuevo.")
+                created = parse_utc(pre.get("date_created"))
+                intent_at = parse_utc(intent["created_at"])
+                # Una suscripción creada antes de pulsar «Pagar» no es de este intento.
+                if created and intent_at and created < intent_at - timedelta(minutes=10):
+                    raise HTTPException(409, "Esa suscripción de Mercado Pago es anterior a tu solicitud de pago.")
+            outcome = sync_preapproval(conn, pre, business_hint=business_id)
+            for payment in payments:
+                paid = sync_authorized_payment(conn, payment)
+                if paid["result"] == "payment_applied":
+                    outcome = {**outcome, "result": "payment_applied", "previousPreapproval": paid["previousPreapproval"] or outcome.get("previousPreapproval")}
+            audit(conn, "subscription_mercadopago_confirmed", "subscription", business_id,
+                  {"preapprovalId": info["id"], "result": outcome["result"], "by": identity["id"]})
+            conn.commit()
+        except BaseException:
+            conn.rollback()
+            raise
+        result = subscription_for_business(conn, business_id)
+    if outcome.get("previousPreapproval"):
+        cancel_previous_preapproval(business_id, outcome["previousPreapproval"])
+    return {**result, "mercadoPagoResult": outcome["result"]}
+
+
+def _approved_payments(preapproval_id: str) -> list[dict]:
+    try:
+        return mp.search_authorized_payments(preapproval_id)
+    except mp.MercadoPagoError:
+        return []  # los cobros también llegan por webhook
+
+
+# --- Webhook ---------------------------------------------------------------------
+
+WEBHOOK_PATH = "/api/webhooks/mercadopago"
+
+
+def _log_event(topic: str, resource_id: str, request_id: str | None, result: str) -> None:
+    with connection() as conn:
+        conn.execute("INSERT INTO mp_webhook_events (topic,resource_id,request_id,result) VALUES (?,?,?,?)",
+                     (topic[:60], resource_id[:64], (request_id or "")[:120] or None, result[:60]))
+
+
+@router.post(WEBHOOK_PATH)
+async def mercadopago_webhook(request: Request):
+    """Notificaciones de Mercado Pago. Firma obligatoria; el contenido se vuelve a consultar en la API."""
+    wait = webhooks_by_ip.acquire(client_ip(request))
+    if wait:
+        raise too_many_attempts(wait, "Demasiadas notificaciones.")
+    secret = config.MERCADOPAGO_WEBHOOK_SECRET
+    if not secret or not mp.is_configured():
+        raise HTTPException(503, "Webhook de Mercado Pago no configurado.")
+    raw = await request.body()
+    if len(raw) > MAX_WEBHOOK_BODY_BYTES:
+        raise HTTPException(413, "Notificación demasiado grande.")
+    try:
+        body = json.loads(raw or b"{}")
+    except (ValueError, UnicodeDecodeError):
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    query = request.query_params
+    data = body.get("data") if isinstance(body.get("data"), dict) else {}
+    data_id = mp.valid_id(query.get("data.id") or data.get("id") or query.get("id"))
+    topic = str(query.get("type") or body.get("type") or query.get("topic") or body.get("topic") or "")[:60]
+    request_id = request.headers.get("x-request-id")
+    if not mp.verify_webhook_signature(request.headers.get("x-signature"), request_id, query.get("data.id") or (data_id or None), secret):
+        logger.warning("Webhook de Mercado Pago con firma inválida desde %s", client_ip(request))
+        raise HTTPException(401, "Firma inválida.")
+    if not data_id:
+        return {"received": True, "result": "ignored"}
+
+    previous: tuple[str, str | None] | None = None
+    try:
+        if topic in {"subscription_preapproval", "preapproval"}:
+            pre = mp.get_preapproval(data_id)
+            payments = _approved_payments(data_id) if pre.get("status") == "authorized" else []
+            with connection() as conn:
+                conn.execute("BEGIN IMMEDIATE")
+                try:
+                    outcome = sync_preapproval(conn, pre)
+                    for payment in payments:
+                        paid = sync_authorized_payment(conn, payment)
+                        if paid["result"] == "payment_applied":
+                            outcome = {**outcome, "result": "payment_applied", "previousPreapproval": paid["previousPreapproval"] or outcome.get("previousPreapproval")}
+                    conn.commit()
+                except BaseException:
+                    conn.rollback()
+                    raise
+        elif topic in {"subscription_authorized_payment", "authorized_payment"}:
+            payment = mp.get_authorized_payment(data_id)
+            pre_id = mp.valid_id(payment.get("preapproval_id"))
+            pre = mp.get_preapproval(pre_id) if pre_id else None
+            with connection() as conn:
+                conn.execute("BEGIN IMMEDIATE")
+                try:
+                    if pre is not None:
+                        sync_preapproval(conn, pre)
+                    outcome = sync_authorized_payment(conn, payment)
+                    conn.commit()
+                except BaseException:
+                    conn.rollback()
+                    raise
+        else:
+            _log_event(topic or "unknown", data_id, request_id, "ignored_topic")
+            return {"received": True, "result": "ignored"}
+    except mp.MercadoPagoError as exc:
+        _log_event(topic, data_id, request_id, "mp_unavailable")
+        # 5xx: Mercado Pago reintenta la notificación más tarde.
+        raise HTTPException(502, "No se pudo consultar Mercado Pago.") from exc
+    except HTTPException as exc:
+        # Datos que no corresponden a nuestros planes: se registra y se responde 200 para que no reintente.
+        _log_event(topic, data_id, request_id, f"rejected_{exc.status_code}")
+        return {"received": True, "result": "rejected"}
+
+    _log_event(topic, data_id, request_id, outcome["result"])
+    if outcome.get("businessId"):
+        with connection() as conn:
+            conn.execute("INSERT INTO audit_log (business_id,action,entity_type,entity_id,details) VALUES (?,?,?,?,?)",
+                         (outcome["businessId"], f"mercadopago_{outcome['result']}", "subscription", outcome["businessId"],
+                          json.dumps({"topic": topic, "resourceId": data_id}, ensure_ascii=False)))
+        previous = (outcome["businessId"], outcome.get("previousPreapproval"))
+    if previous and previous[1]:
+        cancel_previous_preapproval(*previous)
+    return {"received": True, "result": outcome["result"]}
+
+
+# --- SUPERADMIN ------------------------------------------------------------------
 
 class PlatformSubscriptionActionPayload(BaseModel):
     # confirm_payment: activa la solicitud pendiente del propietario.
-    # renew: registra el cobro de un periodo (p. ej. el cobro mensual automático del
-    #        proveedor) sin que el propietario tenga que pedirlo de nuevo.
+    # renew: registra el cobro de un periodo (o una cortesía) sin solicitud.
     # cancel_request: descarta la solicitud pendiente sin tocar el plan vigente.
-    action: Literal["confirm_payment", "renew", "cancel_request"]
+    # link_mercadopago: asocia y sincroniza una suscripción de Mercado Pago (pagos sin asociar).
+    action: Literal["confirm_payment", "renew", "cancel_request", "link_mercadopago"]
     paymentReference: str | None = Field(default=None, min_length=4, max_length=120)
     planId: Literal["entrepreneur", "business", "enterprise"] | None = None
+    preapprovalId: str | None = Field(default=None, min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
 
 
 @router.get("/api/platform/subscriptions")
@@ -88,10 +288,19 @@ def platform_subscriptions():
         return output
 
 
+@router.get("/api/platform/subscriptions/unlinked")
+def platform_unlinked_preapprovals():
+    """Suscripciones de Mercado Pago recibidas que no se pudieron asociar a ningún negocio."""
+    with connection() as conn:
+        rows = conn.execute("SELECT preapproval_id,plan_id,status,amount_cop,created_at,updated_at FROM mp_preapprovals WHERE business_id IS NULL ORDER BY updated_at DESC LIMIT 200").fetchall()
+    return [{"preapprovalId": r["preapproval_id"], "planId": r["plan_id"], "status": r["status"], "amountCOP": r["amount_cop"],
+             "createdAt": r["created_at"], "updatedAt": r["updated_at"]} for r in rows]
+
+
 def _plan_to_renew(conn, business_id: str, row, requested: str | None) -> str:
     if requested:
         return requested
-    if row["plan_id"] in SUBSCRIPTION_PLANS and SUBSCRIPTION_PLANS[row["plan_id"]]["priceCOP"] > 0 and row["status"] in PLAN_IN_FORCE_STATES:
+    if row["plan_id"] in SUBSCRIPTION_PLANS and row["status"] in PLAN_IN_FORCE_STATES:
         return row["plan_id"]
     previous = last_payment(conn, business_id)
     if previous:
@@ -105,6 +314,17 @@ def platform_update_subscription(business_id: str, payload: PlatformSubscription
     if identity["role"] != "superadmin":
         raise HTTPException(403, "Solo SUPERADMIN puede gestionar solicitudes de suscripción.")
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    pre = None
+    payments: list[dict] = []
+    if payload.action == "link_mercadopago":
+        if not payload.preapprovalId:
+            raise HTTPException(422, "Indica el id de la suscripción de Mercado Pago.")
+        try:
+            pre = mp.get_preapproval(payload.preapprovalId)
+        except mp.MercadoPagoError as exc:
+            raise HTTPException(502, "No se pudo consultar la suscripción en Mercado Pago.") from exc
+        payments = _approved_payments(payload.preapprovalId)
+    previous = None
     with connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
         try:
@@ -125,6 +345,15 @@ def platform_update_subscription(business_id: str, payload: PlatformSubscription
                 result = apply_verified_payment(conn, business_id, plan_id, payload.paymentReference or "", identity["id"])
                 action = "subscription_renewed"
                 details = {**result, "verificationMode": "manual_by_superadmin"}
+            elif payload.action == "link_mercadopago":
+                outcome = sync_preapproval(conn, pre, business_hint=business_id)
+                for payment in payments:
+                    paid = sync_authorized_payment(conn, payment)
+                    if paid["result"] == "payment_applied":
+                        outcome = {**outcome, "result": "payment_applied", "previousPreapproval": paid["previousPreapproval"] or outcome.get("previousPreapproval")}
+                previous = outcome.get("previousPreapproval")
+                action = "subscription_mercadopago_linked"
+                details = {"preapprovalId": payload.preapprovalId, "result": outcome["result"]}
             else:
                 if row["status"] != "pending_payment":
                     raise HTTPException(409, "No existe una solicitud de pago pendiente para este negocio.")
@@ -136,4 +365,7 @@ def platform_update_subscription(business_id: str, payload: PlatformSubscription
         except BaseException:
             conn.rollback()
             raise
-        return subscription_for_business(conn, business_id)
+        result_sub = subscription_for_business(conn, business_id)
+    if previous:
+        cancel_previous_preapproval(business_id, previous)
+    return result_sub

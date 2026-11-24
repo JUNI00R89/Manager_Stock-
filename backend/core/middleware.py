@@ -5,8 +5,10 @@ Orden de las comprobaciones (cada una puede responder 401/403 y cortar):
   2. Sesión Bearer válida, no vencida y de una cuenta activa.
   3. Negocio suspendido: solo el propietario y solo las rutas de soporte.
   4. Rol personalizado: lista explícita de permisos (lo no mapeado se niega).
-  5. Módulo del negocio habilitado (no basta con ocultar la ruta en React).
-  6. Restricciones por rol base (superadmin, cajero, administrador).
+  5. Plan de suscripción: sin plan vigente el negocio queda en solo lectura y las
+     funciones de planes superiores responden 402 (ver backend/core/plans.py).
+  6. Módulo del negocio habilitado (no basta con ocultar la ruta en React).
+  7. Restricciones por rol base (superadmin, cajero, administrador).
 
 Toda la información se obtiene con una sola consulta por petición.
 """
@@ -22,9 +24,13 @@ from fastapi.responses import JSONResponse
 
 from backend.core.context import _current_identity
 from backend.core.db import connection
+from backend.core.plans import effective_plan_id, subscription_denial
 
-PUBLIC_PATHS = {"/api/health", "/api/auth/login", "/api/auth/register", "/api/subscription/plans"}
+# El webhook de Mercado Pago es público pero exige firma HMAC (ver routers/subscriptions.py).
+PUBLIC_PATHS = {"/api/health", "/api/auth/login", "/api/auth/register", "/api/subscription/plans", "/api/webhooks/mercadopago"}
 SESSION_PATHS = {"/api/auth/me", "/api/auth/logout"}
+# Cualquier usuario del negocio puede saber qué plan rige (para mostrar u ocultar módulos).
+PLAN_INFO_PATH = "/api/subscription/features"
 SUSPENSION_ALLOWED_PATHS = SESSION_PATHS | {"/api/suspension/status", "/api/support/messages", "/api/support/case"}
 
 # --- Permisos requeridos por ruta -------------------------------------------
@@ -160,7 +166,7 @@ def _module_enabled(module: str, path: str, business_exists: bool, business_type
 def _cashier_allowed(path: str, method: str) -> bool:
     if path.startswith("/api/customers"):
         return method in {"GET", "POST", "PUT"}
-    if path in SESSION_PATHS:
+    if path in SESSION_PATHS or (path == PLAN_INFO_PATH and method == "GET"):
         return True
     if path in {"/api/products", "/api/business/config", "/api/tables", "/api/dashboard"}:
         return method == "GET"
@@ -200,10 +206,12 @@ def _forbidden(detail: str, **extra) -> JSONResponse:
 SESSION_QUERY = """SELECT u.id,u.business_id,u.email,u.full_name,u.role,u.custom_role_id,u.active,
     u.created_at,b.id AS business_row_id,b.active AS business_active,b.business_type,b.settings_json,
     b.suspension_reason,b.suspension_description,b.suspended_at,s.token_hash,
-    cr.id AS custom_role_row_id,cr.permissions_json AS custom_permissions_json
+    cr.id AS custom_role_row_id,cr.permissions_json AS custom_permissions_json,
+    bs.plan_id AS sub_plan_id,bs.status AS sub_status,bs.expires_at AS sub_expires_at
     FROM auth_sessions s JOIN auth_users u ON u.id=s.user_id
     LEFT JOIN businesses b ON b.id=u.business_id
     LEFT JOIN custom_roles cr ON cr.id=u.custom_role_id AND cr.business_id=u.business_id
+    LEFT JOIN business_subscriptions bs ON bs.business_id=u.business_id
     WHERE s.token_hash=? AND s.expires_at>?"""
 
 
@@ -254,11 +262,18 @@ async def authenticate_and_authorize(request: Request, call_next):
         )
 
     # Un rol personalizado solo puede usar lo que su lista de permisos autoriza explícitamente.
-    custom_role_exempt = path in SESSION_PATHS or (path == "/api/business/config" and method == "GET")
+    custom_role_exempt = path in SESSION_PATHS or (path in {"/api/business/config", PLAN_INFO_PATH} and method == "GET")
     if has_custom_role and not is_suspended and not custom_role_exempt:
         required = required_permission_for_request(path, method)
         if not required or required not in _custom_permissions(row):
             return _forbidden("Tu rol personalizado no tiene permiso para esta operación.")
+
+    # El plan se valida en la API: ocultar un botón en React no basta.
+    if role != "superadmin" and row["business_id"] and not is_suspended:
+        plan_id = effective_plan_id(row["sub_plan_id"], row["sub_status"], row["sub_expires_at"])
+        plan_denial = subscription_denial(plan_id, path, method)
+        if plan_denial:
+            return JSONResponse(status_code=402, content=plan_denial)
 
     # Los módulos desactivados también se bloquean en la API, no solo en el menú.
     if role != "superadmin":

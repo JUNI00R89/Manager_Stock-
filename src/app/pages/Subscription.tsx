@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Layout } from '../components/Layout';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
@@ -6,94 +6,93 @@ import { Badge } from '../components/ui/badge';
 import {
   Check,
   Crown,
-  ExternalLink,
+  Gift,
   LoaderCircle,
+  Lock,
   RefreshCw,
   ShieldCheck,
   Users,
   Package,
   CreditCard,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { toastError } from '../utils/notifications';
 import {
+  confirmMercadoPagoReturn,
   getBusinessSubscription,
   getSubscriptionPlans,
   selectSubscriptionPlan,
   type BusinessSubscriptionRecord,
+  type PaidPlanId,
+  type PlanFeature,
   type SubscriptionPlanRecord,
 } from '../services/dataService';
+import { refreshPlanFeatures } from '../components/PlanGate';
+import { FEATURE_LABELS, PLAN_CATALOG, preapprovalIdFromSearch, safeCheckoutUrl } from '../utils/plans';
 import { formatMoney as money } from '../utils/restaurantFormat';
 
 function formatDay(value: string) {
   return new Date(value).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-/** Solo se abren links https://; cualquier otro valor (vacío, javascript:, http:) se descarta. */
-export function safePaymentUrl(value?: string | null): string | null {
-  if (!value) return null;
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' && url.hostname ? url.toString() : null;
-  } catch {
-    return null;
-  }
+/** Orden de la tabla comparativa: primero lo que todos tienen, luego lo que distingue a cada plan. */
+const COMPARISON: PlanFeature[] = [
+  'pos',
+  'inventory',
+  'catalog',
+  'customers',
+  'suppliers',
+  'cash',
+  'reports_basic',
+  'custom_roles',
+  'product_import',
+  'purchasing',
+  'transfers',
+  'inventory_counts',
+  'audit_log',
+  'priority_support',
+];
+
+const TAGLINES: Record<string, string> = {
+  entrepreneur: 'Para empezar a vender con orden',
+  business: 'Para equipos que compran y reponen',
+  enterprise: 'Para varias bodegas y control total',
+};
+
+function statusLabel(subscription: BusinessSubscriptionRecord) {
+  if (!subscription.inForce) return subscription.status === 'expired' ? 'Vencido' : 'Sin plan';
+  if (subscription.onTrial) return 'Prueba gratis';
+  if (subscription.status === 'pending_payment') return 'Cambio pendiente';
+  return 'Activo';
 }
 
-function PendingPayment({
-  subscription,
-  paymentUrl,
-}: {
-  subscription: BusinessSubscriptionRecord;
-  paymentUrl: string | null;
-}) {
+function PendingPayment({ subscription }: { subscription: BusinessSubscriptionRecord }) {
   const pending = subscription.pendingPlan!;
   return (
     <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-      <p>
-        Solicitud pendiente: <strong>{pending.name}</strong> · {money(pending.priceCOP)} / mes. Conservas el plan{' '}
-        {subscription.plan.name}
-        {subscription.expiresAt ? ` hasta el ${formatDay(subscription.expiresAt)}` : ''} mientras se verifica el pago;
-        al confirmarse, los 30 días se suman a tu vigencia actual si es el mismo plan.
-      </p>
-      {paymentUrl ? (
-        <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-          <Button asChild className="rounded-xl">
-            <a href={paymentUrl} target="_blank" rel="noopener noreferrer">
-              <ExternalLink size={16} className="mr-2" />
-              Pagar {pending.name} con Mercado Pago
-            </a>
-          </Button>
-          <p className="text-xs text-amber-800">
-            El cobro es automático cada mes. Tu plan se activa cuando el equipo verifica el pago.
-          </p>
-        </div>
-      ) : (
-        <p className="mt-2 text-xs text-amber-800">
-          El link de pago de este plan aún no está disponible. El equipo de Manager Stock te indicará cómo pagar.
-        </p>
-      )}
+      Solicitud pendiente: <strong>{pending.name}</strong> · {money(pending.priceCOP)} / mes.{' '}
+      {subscription.inForce
+        ? `Conservas el plan ${subscription.plan.name}${subscription.expiresAt ? ` hasta el ${formatDay(subscription.expiresAt)}` : ''} mientras se confirma el pago.`
+        : 'El plan se activa en cuanto Mercado Pago confirme la suscripción (normalmente en segundos).'}{' '}
+      Si ya pagaste y no se activa, escríbenos desde Soporte con el comprobante.
     </div>
   );
 }
-
-const descriptions: Record<string, string[]> = {
-  free: ['Hasta 100 productos activos', '1 usuario en total', 'Módulos disponibles según el negocio'],
-  entrepreneur: ['Hasta 1.000 productos activos', 'Hasta 3 usuarios en total', 'Módulos disponibles según el negocio'],
-  business: ['Hasta 5.000 productos activos', 'Hasta 10 usuarios en total', 'Módulos disponibles según el negocio'],
-  enterprise: ['Hasta 20.000 productos activos', 'Hasta 25 usuarios en total', 'Módulos disponibles según el negocio'],
-};
 
 export function Subscription() {
   const [plans, setPlans] = useState<SubscriptionPlanRecord[]>([]);
   const [subscription, setSubscription] = useState<BusinessSubscriptionRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyPlan, setBusyPlan] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const confirmedRef = useRef(false);
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const [available, current] = await Promise.all([getSubscriptionPlans(), getBusinessSubscription()]);
-      setPlans(available);
+      setPlans(available.length ? available : PLAN_CATALOG);
       setSubscription(current);
     } catch (error) {
       toastError(error, 'No se pudo consultar la suscripción.');
@@ -101,27 +100,58 @@ export function Subscription() {
       setLoading(false);
     }
   }, []);
+
+  // Al volver de Mercado Pago llega ?preapproval_id=...: el backend lo verifica en la API de Mercado Pago.
   useEffect(() => {
-    void load();
+    const preapprovalId = preapprovalIdFromSearch(window.location.search);
+    if (!preapprovalId || confirmedRef.current) {
+      void load();
+      return;
+    }
+    confirmedRef.current = true;
+    window.history.replaceState(null, '', window.location.pathname);
+    setConfirming(true);
+    confirmMercadoPagoReturn(preapprovalId)
+      .then(result => {
+        setSubscription(result);
+        refreshPlanFeatures();
+        if (result.mercadoPagoResult === 'trial_started')
+          toast.success(`¡Listo! Empezó tu mes gratis del plan ${result.plan.name}.`);
+        else if (result.mercadoPagoResult === 'payment_applied')
+          toast.success(`Pago confirmado. Plan ${result.plan.name} activo.`);
+        else toast.info('Recibimos tu suscripción. El plan se activa cuando Mercado Pago confirme el primer cobro.');
+      })
+      .catch(error => toastError(error, 'No se pudo confirmar el pago. Si ya pagaste, se activará automáticamente.'))
+      .finally(() => {
+        setConfirming(false);
+        void load();
+      });
   }, [load]);
+
   const selectPlan = async (plan: SubscriptionPlanRecord) => {
+    if (plan.id === 'none') return;
     setBusyPlan(plan.id);
     try {
-      const result = await selectSubscriptionPlan(plan.id);
+      const result = await selectSubscriptionPlan(plan.id as PaidPlanId);
       setSubscription(result);
-      if (plan.id === 'free') toast.success('Se activó el plan Gratis.');
-      else
-        toast.info(
-          safePaymentUrl(plan.paymentUrl)
-            ? `Solicitud registrada para el plan ${plan.name}. Completa el pago con el botón «Pagar con Mercado Pago»; el plan se activa cuando se verifique.`
-            : `Solicitud registrada para el plan ${plan.name}. Se activará cuando se verifique el pago; mientras tanto conservas tu plan actual.`,
-        );
+      const url = safeCheckoutUrl(result.checkoutUrl);
+      if (url) {
+        toast.info('Te llevamos a Mercado Pago para completar la suscripción de forma segura…');
+        window.location.assign(url);
+        return;
+      }
+      toast.info(
+        `Solicitud registrada para el plan ${plan.name}. El equipo de Manager Stock te indicará cómo pagar; mientras tanto conservas tu plan actual.`,
+      );
     } catch (error) {
-      toastError(error, 'No se pudo solicitar el cambio de plan.');
+      toastError(error, 'No se pudo iniciar el pago.');
     } finally {
       setBusyPlan(null);
     }
   };
+
+  const current = subscription?.inForce ? subscription.plan.id : null;
+  const paidPlans = plans.filter(plan => plan.id !== 'none');
 
   return (
     <Layout>
@@ -132,122 +162,207 @@ export function Subscription() {
           </p>
           <h1 className="mt-3 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">Planes y suscripciones</h1>
           <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">
-            Los límites se validan en el backend. Los planes de pago se cobran cada mes y se activan cuando el equipo de
-            Manager Stock verifica el pago.
+            Pagas con Mercado Pago y se cobra automáticamente cada mes; cancelas cuando quieras. El plan Emprendedor
+            incluye <strong>1 mes gratis</strong> la primera vez.
           </p>
         </header>
+
+        {confirming && (
+          <Card className="flex items-center justify-center gap-3 rounded-2xl p-5 text-sm text-muted-foreground">
+            <LoaderCircle className="animate-spin" size={18} />
+            Verificando tu suscripción con Mercado Pago…
+          </Card>
+        )}
+
         {subscription && (
           <Card className="rounded-2xl border-[var(--brand-primary)]/20 bg-[var(--brand-primary)]/5 p-5 sm:p-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-4">
                 <span className="rounded-2xl bg-[var(--brand-primary)]/10 p-3 text-[var(--brand-primary)]">
-                  <Crown size={24} />
+                  {subscription.inForce ? <Crown size={24} /> : <Lock size={24} />}
                 </span>
                 <div>
                   <p className="text-sm text-muted-foreground">Plan aplicado</p>
                   <h2 className="text-2xl font-bold text-foreground">{subscription.plan.name}</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {money(subscription.plan.priceCOP)} / mes · {subscription.plan.maxUsers} usuarios ·{' '}
-                    {subscription.plan.maxProducts.toLocaleString('es-CO')} productos
-                  </p>
-                  {subscription.expiresAt && (
-                    <p className="mt-1 text-sm font-medium text-foreground">
-                      Vigente hasta el {formatDay(subscription.expiresAt)}
+                  {subscription.inForce ? (
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {money(subscription.plan.priceCOP)} / mes · {subscription.plan.maxUsers} usuarios ·{' '}
+                      {subscription.plan.maxProducts.toLocaleString('es-CO')} productos
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Modo solo lectura: consulta tu información, pero activa un plan para registrar operaciones.
                     </p>
                   )}
+                  {subscription.onTrial && subscription.trialEndsAt ? (
+                    <p className="mt-1 text-sm font-medium text-foreground">
+                      Prueba gratis hasta el {formatDay(subscription.trialEndsAt)}; luego{' '}
+                      {money(subscription.plan.priceCOP)} / mes.
+                    </p>
+                  ) : subscription.inForce && subscription.expiresAt ? (
+                    <p className="mt-1 text-sm font-medium text-foreground">
+                      {subscription.mercadoPagoLinked ? 'Próximo cobro / vigente hasta' : 'Vigente hasta'} el{' '}
+                      {formatDay(subscription.expiresAt)}
+                    </p>
+                  ) : null}
                 </div>
               </div>
-              <Badge variant={subscription.status === 'active' ? 'default' : 'secondary'}>
-                {subscription.status === 'active'
-                  ? 'Activo'
-                  : subscription.status === 'pending_payment'
-                    ? 'Pago pendiente'
-                    : 'Estado: ' + subscription.status}
-              </Badge>
+              <div className="flex flex-col items-start gap-2 sm:items-end">
+                <Badge variant={subscription.inForce ? 'default' : 'secondary'}>{statusLabel(subscription)}</Badge>
+                {subscription.mercadoPagoLinked && (
+                  <span className="text-xs text-muted-foreground">Renovación automática con Mercado Pago</span>
+                )}
+              </div>
             </div>
             {subscription.status === 'pending_payment' && subscription.pendingPlan && (
-              <PendingPayment
-                subscription={subscription}
-                paymentUrl={safePaymentUrl(plans.find(item => item.id === subscription.pendingPlan?.id)?.paymentUrl)}
-              />
+              <PendingPayment subscription={subscription} />
             )}
           </Card>
         )}
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-          {loading && !plans.length ? (
+
+        <div className="grid gap-5 md:grid-cols-3">
+          {loading && !paidPlans.length ? (
             <Card className="col-span-full flex items-center justify-center gap-3 p-10 text-muted-foreground">
               <LoaderCircle className="animate-spin" />
               Cargando planes…
             </Card>
           ) : (
-            plans.map((plan, index) => (
-              <Card
-                key={plan.id}
-                className={`relative flex flex-col rounded-2xl p-5 sm:p-6 ${index === 2 ? 'border-[var(--brand-primary)] shadow-lg' : ''}`}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h2 className="text-xl font-bold text-foreground">{plan.name}</h2>
-                    <p className="mt-1 text-xs text-muted-foreground">Para distintos tamaños de operación</p>
+            paidPlans.map((plan, index) => {
+              const previous = index > 0 ? paidPlans[index - 1] : null;
+              const isCurrent = current === plan.id;
+              const trial = plan.trialDays && subscription?.trialAvailable !== false ? plan.trialDays : 0;
+              const recommended = plan.id === 'business';
+              const lockedSameLinked = isCurrent && subscription?.mercadoPagoLinked;
+              return (
+                <Card
+                  key={plan.id}
+                  className={`relative flex flex-col rounded-2xl p-5 sm:p-6 ${recommended ? 'border-[var(--brand-primary)] shadow-lg' : ''}`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <h2 className="text-xl font-bold text-foreground">{plan.name}</h2>
+                      <p className="mt-1 text-xs text-muted-foreground">{TAGLINES[plan.id]}</p>
+                    </div>
+                    {trial ? (
+                      <Badge className="bg-emerald-600 text-white">
+                        <Gift size={12} className="mr-1" />1 mes gratis
+                      </Badge>
+                    ) : recommended ? (
+                      <Badge>Recomendado</Badge>
+                    ) : null}
                   </div>
-                  {index === 2 && <Badge>Recomendado</Badge>}
-                </div>
-                <p className="mt-6 text-3xl font-bold text-foreground">
-                  {money(plan.priceCOP)}
-                  <span className="text-sm font-medium text-muted-foreground"> / mes</span>
-                </p>
-                <div className="mt-5 space-y-3">
-                  {(descriptions[plan.id] || []).map(feature => (
-                    <p key={feature} className="flex items-start gap-2 text-sm text-muted-foreground">
-                      <Check size={16} className="mt-0.5 shrink-0 text-emerald-600" />
-                      {feature}
+                  <p className="mt-6 text-3xl font-bold text-foreground">
+                    {money(plan.priceCOP)}
+                    <span className="text-sm font-medium text-muted-foreground"> / mes</span>
+                  </p>
+                  {trial ? (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      $0 los primeros {trial} días. Mercado Pago pide tu tarjeta y cobra desde el segundo mes.
                     </p>
-                  ))}
-                  <p className="flex items-start gap-2 text-sm text-muted-foreground">
-                    <Users size={16} className="mt-0.5 shrink-0" />
-                    Máximo {plan.maxUsers} usuarios incluyendo propietario
-                  </p>
-                  <p className="flex items-start gap-2 text-sm text-muted-foreground">
-                    <Package size={16} className="mt-0.5 shrink-0" />
-                    Máximo {plan.maxProducts.toLocaleString('es-CO')} productos activos
-                  </p>
-                </div>
-                <div className="mt-auto pt-6">
-                  <Button
-                    className="w-full rounded-xl"
-                    variant={subscription?.plan.id === plan.id ? 'outline' : 'default'}
-                    disabled={
-                      loading ||
-                      busyPlan !== null ||
-                      (subscription?.plan.id === plan.id && subscription.status === 'active')
-                    }
-                    onClick={() => void selectPlan(plan)}
-                  >
-                    {busyPlan === plan.id ? (
-                      <LoaderCircle className="mr-2 animate-spin" size={16} />
-                    ) : (
-                      <CreditCard size={16} className="mr-2" />
+                  ) : null}
+                  <div className="mt-5 space-y-3">
+                    <p className="flex items-start gap-2 text-sm text-muted-foreground">
+                      <Users size={16} className="mt-0.5 shrink-0" />
+                      Hasta {plan.maxUsers} usuarios (incluye propietario)
+                    </p>
+                    <p className="flex items-start gap-2 text-sm text-muted-foreground">
+                      <Package size={16} className="mt-0.5 shrink-0" />
+                      Hasta {plan.maxProducts.toLocaleString('es-CO')} productos activos
+                    </p>
+                    {(plan.features ?? [])
+                      .filter(feature => !previous?.features?.includes(feature))
+                      .map(feature => (
+                        <p key={feature} className="flex items-start gap-2 text-sm text-muted-foreground">
+                          <Check size={16} className="mt-0.5 shrink-0 text-emerald-600" />
+                          {FEATURE_LABELS[feature]}
+                        </p>
+                      ))}
+                    {previous && (
+                      <p className="flex items-start gap-2 text-sm text-muted-foreground">
+                        <Check size={16} className="mt-0.5 shrink-0 text-emerald-600" />
+                        Todo lo del plan {previous.name}
+                      </p>
                     )}
-                    {subscription?.plan.id === plan.id && subscription.status === 'active'
-                      ? 'Plan actual'
-                      : plan.priceCOP === 0
-                        ? 'Cambiar al plan Gratis'
-                        : `Solicitar ${plan.name}`}
-                  </Button>
-                </div>
-              </Card>
-            ))
+                  </div>
+                  <div className="mt-auto pt-6">
+                    <Button
+                      className="w-full rounded-xl"
+                      variant={isCurrent ? 'outline' : 'default'}
+                      disabled={loading || confirming || busyPlan !== null || Boolean(lockedSameLinked)}
+                      onClick={() => void selectPlan(plan)}
+                    >
+                      {busyPlan === plan.id ? (
+                        <LoaderCircle className="mr-2 animate-spin" size={16} />
+                      ) : (
+                        <CreditCard size={16} className="mr-2" />
+                      )}
+                      {lockedSameLinked
+                        ? 'Plan actual'
+                        : isCurrent
+                          ? 'Renovar con Mercado Pago'
+                          : trial
+                            ? 'Empezar mes gratis'
+                            : current
+                              ? `Cambiar a ${plan.name}`
+                              : `Suscribirme a ${plan.name}`}
+                    </Button>
+                  </div>
+                </Card>
+              );
+            })
           )}
         </div>
+
+        <Card className="overflow-x-auto rounded-2xl p-5 sm:p-6">
+          <h3 className="font-semibold text-foreground">Qué incluye cada plan</h3>
+          <table className="mt-4 w-full min-w-[520px] text-sm">
+            <thead>
+              <tr className="text-left text-muted-foreground">
+                <th className="py-2 pr-4 font-medium">Función</th>
+                {paidPlans.map(plan => (
+                  <th key={plan.id} className="px-2 py-2 text-center font-medium">
+                    {plan.name}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              <tr className="border-t border-border/60">
+                <td className="py-2 pr-4">Usuarios / productos</td>
+                {paidPlans.map(plan => (
+                  <td key={plan.id} className="px-2 py-2 text-center">
+                    {plan.maxUsers} / {plan.maxProducts.toLocaleString('es-CO')}
+                  </td>
+                ))}
+              </tr>
+              {COMPARISON.map(feature => (
+                <tr key={feature} className="border-t border-border/60">
+                  <td className="py-2 pr-4">{FEATURE_LABELS[feature]}</td>
+                  {paidPlans.map(plan => (
+                    <td key={plan.id} className="px-2 py-2 text-center">
+                      {plan.features?.includes(feature) ? (
+                        <Check size={16} className="mx-auto text-emerald-600" aria-label="Incluido" />
+                      ) : (
+                        <X size={16} className="mx-auto text-muted-foreground/50" aria-label="No incluido" />
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+
         <Card className="rounded-2xl p-5 sm:p-6">
           <div className="flex items-start gap-3">
             <ShieldCheck className="mt-0.5 text-[var(--brand-primary)]" size={22} />
             <div>
-              <h3 className="font-semibold text-foreground">Estado de los pagos</h3>
+              <h3 className="font-semibold text-foreground">Pagos seguros</h3>
               <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                Cada pago verificado suma 30 días de vigencia; si renuevas antes de que venza, no pierdes los días que
-                te quedan. Si el plan vence sin un pago registrado, el negocio pasa al plan Gratis hasta que se registre
-                el siguiente pago.
+                Los datos de tu tarjeta los maneja Mercado Pago; Manager Stock nunca los ve ni los guarda. Cada cobro se
+                verifica directamente con Mercado Pago antes de activar o renovar el plan. Si cambias de plan, la
+                suscripción anterior se cancela para que no se cobre dos veces. Si el plan vence, tu información se
+                conserva en modo solo lectura hasta que lo renueves.
               </p>
             </div>
             <Button
@@ -255,6 +370,7 @@ export function Subscription() {
               onClick={() => void load()}
               disabled={loading}
               className="ml-auto shrink-0 rounded-xl"
+              aria-label="Actualizar"
             >
               <RefreshCw size={15} />
             </Button>

@@ -27,6 +27,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from backend.core import rate_limit  # noqa: E402
 from backend.main import app  # noqa: E402
+from backend.tests.plan_support import activate_all_plans  # noqa: E402
 
 PASSWORD = "PruebaSegura123!"
 CONFIG = {"type": "retail", "name": "Tienda Revisión", "currency": "COP", "taxRate": 0,
@@ -42,10 +43,11 @@ def run() -> None:
     rate_limit.reset_all()
     with TestClient(app) as client:
         owner = {"Authorization": "Bearer " + client.post("/api/auth/register", json={"name": "Dueña", "email": "duena@ventas.local", "password": PASSWORD}).json()["access_token"]}
+        activate_all_plans()
         assert client.put("/api/business/config", headers=owner, json=CONFIG).status_code == 200
         business_id = client.get("/api/auth/me", headers=owner).json()["businessId"]
         with closing(sqlite3.connect(DB)) as conn:
-            conn.execute("INSERT OR REPLACE INTO business_subscriptions (business_id,plan_id,status) VALUES (?,'entrepreneur','active')", (business_id,))
+            conn.execute("INSERT OR REPLACE INTO business_subscriptions (business_id,plan_id,status) VALUES (?,'business','active')", (business_id,))
             conn.commit()
 
         role = client.post("/api/custom-roles", headers=owner, json={"name": "Vendedor", "permissions": ["sales.view", "sales.create", "cash.view", "cash.manage"]}).json()

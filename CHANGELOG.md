@@ -9,6 +9,20 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 ## [Unreleased]
 
 ### Added
+- Suscripciones con Mercado Pago: link por plan ligado a un intento de pago,
+  webhook con firma HMAC, verificación de cada suscripción y cobro en la API de
+  Mercado Pago, confirmación al volver del pago, cancelación de la suscripción
+  anterior al cambiar de plan y vinculación manual por SUPERADMIN
+  (`docs/operations/suscripciones-mercadopago.md`).
+- Funciones por plan validadas en la API (402): roles personalizados,
+  importación Excel y compras desde Negocio; traslados, conteos y auditoría en
+  Empresarial. La interfaz muestra candados y explica qué plan las incluye.
+
+### Removed
+- Plan Gratis. Un negocio sin plan vigente queda en solo lectura; el plan
+  Emprendedor incluye 1 mes de prueba gratis (una vez por negocio y por pagador).
+
+### Added
 - Repositorio oficial con `.gitignore`, README inicial y `.gitattributes`.
 - Configuración base: dependencias de npm y Python, `package-lock.json`,
   Vite, TypeScript, PostCSS, Vitest, pytest y `.env.example` comentado.

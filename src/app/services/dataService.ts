@@ -1,5 +1,6 @@
 import type { Product, Supplier } from '../utils/types';
 import { desktop, isDesktopMode } from './desktop';
+import { notifyPlanChanged } from './planEvents';
 
 export type SaleStatus = 'completed' | 'pending' | 'cancelled';
 export type PaymentMethod = 'cash' | 'card' | 'digital' | 'split' | 'transfer';
@@ -718,10 +719,15 @@ const INITIAL_PRODUCTS: Product[] = [
 
 class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  /** Código de la API, p. ej. SUBSCRIPTION_REQUIRED o PLAN_FEATURE_LOCKED (402). */
+  code?: string;
+  requiredPlan?: string;
+  constructor(status: number, message: string, code?: string, requiredPlan?: string) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.code = code;
+    this.requiredPlan = requiredPlan;
   }
 }
 
@@ -796,7 +802,13 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     if (window.location.pathname !== '/login' && window.location.pathname !== '/register')
       window.location.assign('/login');
   }
-  if (!response.ok) throw new ApiError(response.status, extractApiErrorMessage(body, response.status, rawBody));
+  if (!response.ok) {
+    const code = body && typeof body === 'object' && typeof body.code === 'string' ? body.code : undefined;
+    const requiredPlan =
+      body && typeof body === 'object' && typeof body.requiredPlan === 'string' ? body.requiredPlan : undefined;
+    if (response.status === 402) notifyPlanChanged();
+    throw new ApiError(response.status, extractApiErrorMessage(body, response.status, rawBody), code, requiredPlan);
+  }
   return body as T;
 }
 
@@ -1650,23 +1662,66 @@ export async function updateServiceAppointmentStatus(id: string, status: Service
   });
 }
 
-/** paymentUrl: link de suscripción del proveedor (Mercado Pago); null mientras no esté configurado. */
+/** Funciones que habilita cada plan (la API las valida; la interfaz solo las muestra u oculta). */
+export type PlanFeature =
+  | 'pos'
+  | 'inventory'
+  | 'catalog'
+  | 'customers'
+  | 'suppliers'
+  | 'cash'
+  | 'reports_basic'
+  | 'custom_roles'
+  | 'product_import'
+  | 'purchasing'
+  | 'transfers'
+  | 'inventory_counts'
+  | 'audit_log'
+  | 'priority_support';
+
+/** No hay plan gratis: 'none' es "Sin plan" (solo lectura). Emprendedor trae 1 mes de prueba. */
 export interface SubscriptionPlanRecord {
-  id: 'free' | 'entrepreneur' | 'business' | 'enterprise';
+  id: 'none' | 'entrepreneur' | 'business' | 'enterprise';
   name: string;
   priceCOP: number;
   maxUsers: number;
   maxProducts: number;
-  paymentUrl?: string | null;
+  trialDays?: number;
+  features?: PlanFeature[];
+  featureLabels?: string[];
+  selectable?: boolean;
+  /** Hay un link de Mercado Pago configurado para este plan. */
+  checkoutAvailable?: boolean;
 }
 export interface BusinessSubscriptionRecord {
   businessId: string;
   plan: SubscriptionPlanRecord;
   status: 'active' | 'pending_payment' | 'expired' | 'cancelled';
   pendingPlan: SubscriptionPlanRecord | null;
+  inForce?: boolean;
+  features?: PlanFeature[];
+  onTrial?: boolean;
+  trialEndsAt?: string | null;
+  trialAvailable?: boolean;
+  mercadoPagoLinked?: boolean;
   startedAt: string | null;
   expiresAt: string | null;
   updatedAt: string | null;
+}
+export interface SubscriptionCheckoutRecord extends BusinessSubscriptionRecord {
+  /** Link de Mercado Pago ligado a esta solicitud; null si el pago se verifica manualmente. */
+  checkoutUrl: string | null;
+  checkoutWithTrial: boolean;
+}
+export interface PlanFeaturesRecord {
+  planId: SubscriptionPlanRecord['id'];
+  planName: string;
+  inForce: boolean;
+  features: PlanFeature[];
+  onTrial: boolean;
+  trialEndsAt: string | null;
+  expiresAt: string | null;
+  status: BusinessSubscriptionRecord['status'];
 }
 export async function getSubscriptionPlans() {
   if (isDesktopMode()) return desktop.subscription.plans();
@@ -1676,9 +1731,21 @@ export async function getBusinessSubscription() {
   if (isDesktopMode()) return desktop.subscription.current();
   return api<BusinessSubscriptionRecord>('/subscription');
 }
-export async function selectSubscriptionPlan(planId: SubscriptionPlanRecord['id']) {
+export async function getPlanFeatures(): Promise<PlanFeaturesRecord> {
+  if (isDesktopMode()) return desktop.subscription.features();
+  return api<PlanFeaturesRecord>('/subscription/features');
+}
+export async function selectSubscriptionPlan(planId: PaidPlanId): Promise<SubscriptionCheckoutRecord> {
   if (isDesktopMode()) return desktop.subscription.select(planId);
-  return api<BusinessSubscriptionRecord>('/subscription', { method: 'PUT', body: JSON.stringify({ planId }) });
+  return api<SubscriptionCheckoutRecord>('/subscription', { method: 'PUT', body: JSON.stringify({ planId }) });
+}
+/** Al volver de Mercado Pago: el backend verifica la suscripción en la API de Mercado Pago. */
+export async function confirmMercadoPagoReturn(preapprovalId: string) {
+  if (isDesktopMode()) throw new Error('El pago con Mercado Pago requiere conexión con el servidor.');
+  return api<BusinessSubscriptionRecord & { mercadoPagoResult: string }>('/subscription/mercadopago/confirm', {
+    method: 'POST',
+    body: JSON.stringify({ preapprovalId }),
+  });
 }
 
 export interface SubscriptionPaymentRecord {
@@ -1694,8 +1761,8 @@ export interface PlatformSubscriptionRecord extends BusinessSubscriptionRecord {
   lastPayment?: SubscriptionPaymentRecord | null;
 }
 /** confirm_payment: activa la solicitud pendiente. renew: registra el cobro de un periodo sin solicitud. */
-export type PlatformSubscriptionAction = 'confirm_payment' | 'renew' | 'cancel_request';
-export type PaidPlanId = Exclude<SubscriptionPlanRecord['id'], 'free'>;
+export type PlatformSubscriptionAction = 'confirm_payment' | 'renew' | 'cancel_request' | 'link_mercadopago';
+export type PaidPlanId = Exclude<SubscriptionPlanRecord['id'], 'none'>;
 export async function getPlatformSubscriptions() {
   if (isDesktopMode()) return desktop.platform.subscriptions();
   return api<PlatformSubscriptionRecord[]>('/platform/subscriptions');
