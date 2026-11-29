@@ -120,3 +120,14 @@ autor (ver `CONTRIBUTING.md`).
 | Validación humana | |
 | Limitaciones | |
 | Responsabilidad | Miguel Ángel Castilla Bedoya (backend de inventario, bodega y proveedores); Frank Junior Benítez Mosquera (pantallas) |
+
+### Sincronización 2 — `chore/sincronizar-prototipo-2`
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Revisión de los PR #17 a #30 del prototipo; clasificación archivo por archivo frente al oficial (copiar, fusionar o nuevo); fusión de tres vías de los archivos con cambios propios del oficial (Mercado Pago y etapa 7), resolviendo conflictos en `middleware.py`, `main.py`, `Layout.tsx`, `Products.tsx` y `routes.tsx` sin perder las funciones por plan ni el webhook; adaptación de dos pruebas a la regla «sin plan gratis»; actualización de react-router revisando el lockfile; activación de TypeScript estricto; verificación en el navegador integrado; documentación. |
+| Autoría | Frank Junior Benítez Mosquera. En el prototipo, todos los cambios traídos figuran con su correo, salvo tres commits del PR #30 (escáner con ficha rápida, producto escaneado que se queda en pantalla y Android) que aparecen con autor «Claude»: se escribieron con asistencia de IA en una sesión de Frank y aquí quedan a su nombre, con el uso de IA declarado en este archivo. Android no se porta. |
+| Partes afectadas | Backend: `main.py`, `core/{middleware,security}.py`, `routers/{auth,business,catalog,sales,inventory,commerce,returns,count_reviews,customer_credit,product_options}.py`, `services/{cash,sales,product_options}.py`, `schemas.py`, `backups.py`, `database/schema.sql`, migraciones 009–012, `scripts/backup_database.py` y pruebas. Frontend: pantallas, contextos y servicios ya portados, 16 archivos nuevos y sus pruebas, `package.json`, `package-lock.json`, `tsconfig.json`. |
+| Validación humana | |
+| Limitaciones | |
+| Responsabilidad | Frank Junior Benítez Mosquera (sincronización); Fabián Marín Montoya (revisión de seguridad y cuentas) |

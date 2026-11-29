@@ -83,3 +83,17 @@ Backend (`uvicorn`, base temporal) y Vite en local. Recorrido: registro →
 configuración inicial → dashboard → configuración → usuarios y roles →
 bitácora → ruta no portada (404) → cierre e inicio de sesión. Resultado: todo
 funciona; el dashboard muestra el aviso de PEN-14.
+
+## Pruebas agregadas en la Sincronización 2
+
+| Archivo | Cubre |
+|---|---|
+| `test_legacy_users_table.py` | La migración 012 quita la tabla `users` antigua sin afectar las cuentas |
+| `test_backup_restore.py` | Restaurar una copia en una base nueva, con fotos; rechazo de copias alteradas |
+| `test_cors_errors.py` | Los 401/403 llevan cabeceras CORS |
+| `test_password_sessions.py` | Cambiar contraseña, restablecer la de empleados y cerrar sesiones |
+| `test_nav_preferences.py` | Preferencias del menú por usuario |
+| `test_superadmin_bootstrap.py` | SUPERADMIN desde variables de entorno, sin duplicar |
+| `test_customer_credit.py` | Fiado: cupo, abonos y devoluciones |
+| `test_inventory_locations.py` | Ubicaciones por defecto protegidas y stock negativo con permiso propio |
+| Frontend | `BarcodeScanner`, `ResetPasswordDialog`, `Account`, `Locations`, `productOptions`, `abonoReceipt`, `productLookup`, `salesSummary`, `themeWave`, `installedApp`, `desktopConnected` |
