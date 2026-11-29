@@ -37,14 +37,17 @@ from backend.routers import (
     inventory_counts,
     inventory_reports,
     inventory_transfers,
+    orders,
     product_options,
     purchase_orders,
+    recipes,
     returns,
     sales,
     subscriptions,
     suppliers,
     support,
     system,
+    tables,
 )
 from backend.services.business_types import process_due_type_transitions
 
@@ -157,7 +160,7 @@ app.add_middleware(
 for module in (
     auth, business, subscriptions, support, system, catalog, sales, suppliers,
     inventory, purchase_orders, inventory_counts, inventory_transfers,
-    inventory_reports, cash, product_options,
+    inventory_reports, cash, orders, tables, recipes, product_options,
     commerce, customer_credit, returns, count_reviews,
 ):
     app.include_router(module.router)
