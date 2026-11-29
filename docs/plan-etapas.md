@@ -29,14 +29,21 @@ El orden se ajustó después de analizar las dependencias del prototipo:
 | 3 | `feat/frontend-base` | Shell, layout, componentes `ui`, contextos, permisos, servicio de datos, login, registro, configuración del negocio, usuarios y roles, bitácora, suspensión y soporte, landing, dashboard | Miguel | Frank | 2 | Cerrada (PR #4) |
 | 4 | `feat/suscripciones` | Planes, límites, pagos verificados y página de suscripción + pruebas | Fabián | Frank | 2, 3 | Cerrada (PR #5) |
 | 4b | `chore/sincronizar-prototipo` | Traer al oficial las correcciones del prototipo (PR #9 a #16) en lo ya portado: backend, migraciones numeradas (ADR-004), respaldos automáticos, Prettier, frontend base, PWA, CI con formato y tipos; informe de hallazgos | Frank | Fabián | 4 | Cerrada (PR #7) |
-| 5 | `feat/catalogo` | Productos, categorías, imágenes, importar Excel, SKU automático + pruebas | Frank | Miguel | 4 | En curso |
-| 6 | `feat/ventas-caja` | Ventas, POS, caja, checkout, dashboard, reportes y alertas + pruebas | Fabián | Miguel | 5 | Pendiente |
+| 5 | `feat/catalogo` | Productos, categorías, imágenes, importar Excel, SKU automático + pruebas | Frank | Miguel | 4 | Cerrada (PR #9) |
+| 6 | `feat/ventas-caja` | Ventas, POS, caja, checkout, dashboard, reportes y alertas + pruebas | Fabián | Miguel | 5 | En curso |
 | 7 | `feat/inventario-bodega` | Inventario, bodega, movimientos, proveedores, órdenes de compra, conteos y traslados + pruebas | Frank | Fabián | 5 | Pendiente |
 | 8 | `feat/restaurante` | Pedidos, mesas, recetas, cocina, mesero; Firebase solo para pedidos (reglas, funciones y emuladores) + pruebas | Miguel | Fabián | 6 | Pendiente |
 | 9 | `feat/hotel` | Habitaciones, reservas, cargos, abonos, devoluciones, limpieza, ingresos + pruebas | Miguel | Frank | 6, 8 | Pendiente |
 | 10 | `feat/servicios-citas` | Servicios, profesionales y citas + pruebas | Miguel | Fabián | 6 | Pendiente |
 | 11 | `feat/plataforma` | Administración global (SUPERADMIN), soporte de plataforma, prueba de integración completa, datos de demostración | Fabián | Frank | 2–10 | Pendiente |
 | 12 | `docs/cierre` | `openapi.json` + script, README completo, ADR pendientes, 1.0.0 en CHANGELOG, matriz de evidencias completa, lanzadores de Windows | Frank | Miguel | 11 | Pendiente |
+
+**Etapa 7 (23/11/2026):** rama `feat/inventario-bodega` subida, sobre
+`feat/ventas-caja`; su PR se abre cuando se mezcle la etapa 6. Incluye la
+corrección del Resumen de bodega del prototipo (`8e53cef`). Se propone que
+`scripts/test_permissions.cjs` entre en la etapa 11 junto con
+`test_sale_metrics.cjs`, porque casi todos sus casos son de hotel, restaurante
+y servicios.
 
 ## Módulos nuevos del prototipo (13–16 nov.)
 
@@ -66,3 +73,40 @@ Se reparten en las etapas que ya existen:
 App de escritorio (`electron/`, `desktop-seed.json`), sobras de Figma Make,
 documentos de formulación del proyecto (`docs_Ms/`), bitácoras e informes de
 análisis del prototipo, bases de datos, builds y dependencias instaladas.
+
+## PR fuera de las etapas
+
+| PR / rama | Contenido | Abre | Revisa |
+|---|---|---|---|
+| `docs/sprints` | Backlog con trazabilidad, sprints R1–R5 y roles de PR | Frank | Fabián |
+| `feat/solicitud-plantilla-a-medida` | Solicitud de plantillas a medida (propuesta de Fabián) | Fabián | Frank (decisión de producto) |
+
+En la etapa 6 cada parte la aprueba alguien que no la escribió: Miguel revisa
+el backend, los clientes y la facturación de Fabián, y Frank aprueba el punto
+de venta de Miguel.
+
+Reglas de quién sube, abre, revisa y mezcla: `CONTRIBUTING.md`, sección
+«Quién escribe, sube, abre, revisa y mezcla».
+
+## Sincronización 2 con el prototipo (29/11/2026)
+
+Rama `chore/sincronizar-prototipo-2`, sobre `main` después de Mercado Pago
+(#15): trae los PR #17 a #30 del prototipo para todo lo ya portado (etapas 0
+a 7). Abre Frank, revisa Fabián (backend, seguridad y CI). Restaurante,
+hotel y servicios reciben sus cambios en sus propias etapas; Android, el
+escritorio conectado y el despliegue del prototipo quedan por decidir
+(PEN-29).
+
+## Sprints y requisitos
+
+Las etapas se agrupan en los sprints del repositorio oficial (R1 a R5, ver
+[`docs/sprints/`](sprints/README.md)). Qué RF, RNF y épicas cubre cada etapa
+está en [`docs/backlog.md`](backlog.md).
+
+| Sprint | Etapas |
+|---|---|
+| R1 — Base y núcleo | 0, 1, 2, 3, 4, 4b |
+| R2 — Catálogo y ventas | 5, 6 |
+| R3 — Inventario y restaurante | 7, 8 |
+| R4 — Hotel y servicios | 9, 10 |
+| R5 — Plataforma y cierre | 11, 12 |

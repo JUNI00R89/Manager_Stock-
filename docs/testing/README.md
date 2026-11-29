@@ -42,6 +42,17 @@ Cada `test_*.py` es un script que usa su propia base SQLite temporal;
 | `test_product_import_parse.py` | Lectura de Excel y CSV para importar productos | 5 |
 | `test_product_import.py` | Vista previa e importación de productos | 5 |
 | `test_sku_auto.py` | SKU generado por categoría cuando viene vacío | 5 |
+| `test_cash_sessions.py` | Turnos de caja: apertura, ventas del cajero y cierre | 6 |
+| `test_custom_roles.py` | Roles personalizados en ventas | 6 |
+| `test_flow_sale_cash_report.py` | Flujo completo: abrir caja, vender, stock, cierre cuadrado y panel | 6 |
+| `test_pagos_locales.py` | Pagos con Nequi, Daviplata, Bre-B y referencia | 6 |
+| `test_return_permissions.py` | Las devoluciones exigen `sales.cancel` | 6 |
+| `test_commerce.py` | Clientes, borradores de facturación y devoluciones | 6 |
+| `test_cashier_customers.py` | Qué puede hacer el cajero con los clientes | 6 |
+| `test_sales_review_findings.py` | Idempotencia de ventas y anulación en turno cerrado (hallazgos #3 y #4) | 6 |
+| `test_inventory_cost.py` | Costo promedio ponderado en entradas y órdenes de compra | 7 |
+| `test_business_type_cleanup.py` | Limpieza al cambiar el tipo de negocio con ubicaciones en uso | 7 |
+| `test_inventory_overview.py` | Resumen de bodega con movimientos recientes y validación de `offset` | 7 |
 | `test_subscriptions.py` | Solicitud, confirmación, renovación anticipada y mensual, referencias duplicadas, vencimientos, cancelación y links de pago | 4 |
 
 ## Pruebas del frontend
@@ -60,6 +71,8 @@ y `src/test/setup.ts`.
 | `services/desktopAccounts.test.ts` | Estado de cuenta y roles en modo escritorio | 4b |
 | `utils/restaurantStorage.test.ts` | Almacenamiento local por negocio | 4b |
 | `components/ImportProductsDialog.test.tsx` | Diálogo para importar productos | 5 |
+| `utils/{csv,paymentLabel,quickCash}.test.ts` | Exportar CSV, etiquetas de pago y billetes rápidos | 6 |
+| `pages/warehouse/shared.test.ts` | Utilidades compartidas de las pantallas de bodega | 7 |
 | `pages/Subscription.test.ts` | Solo se aceptan links de pago https | 4 |
 | `pages/secureContext.test.ts` | Ninguna página usa `crypto.randomUUID()` directo (red local sin HTTPS) | 3 |
 | `utils/*.test.ts` | Errores, notificaciones, formato COP, imágenes, pronóstico de ingresos, riesgo de productos | 3 |
@@ -70,3 +83,17 @@ Backend (`uvicorn`, base temporal) y Vite en local. Recorrido: registro →
 configuración inicial → dashboard → configuración → usuarios y roles →
 bitácora → ruta no portada (404) → cierre e inicio de sesión. Resultado: todo
 funciona; el dashboard muestra el aviso de PEN-14.
+
+## Pruebas agregadas en la Sincronización 2
+
+| Archivo | Cubre |
+|---|---|
+| `test_legacy_users_table.py` | La migración 012 quita la tabla `users` antigua sin afectar las cuentas |
+| `test_backup_restore.py` | Restaurar una copia en una base nueva, con fotos; rechazo de copias alteradas |
+| `test_cors_errors.py` | Los 401/403 llevan cabeceras CORS |
+| `test_password_sessions.py` | Cambiar contraseña, restablecer la de empleados y cerrar sesiones |
+| `test_nav_preferences.py` | Preferencias del menú por usuario |
+| `test_superadmin_bootstrap.py` | SUPERADMIN desde variables de entorno, sin duplicar |
+| `test_customer_credit.py` | Fiado: cupo, abonos y devoluciones |
+| `test_inventory_locations.py` | Ubicaciones por defecto protegidas y stock negativo con permiso propio |
+| Frontend | `BarcodeScanner`, `ResetPasswordDialog`, `Account`, `Locations`, `productOptions`, `abonoReceipt`, `productLookup`, `salesSummary`, `themeWave`, `installedApp`, `desktopConnected` |

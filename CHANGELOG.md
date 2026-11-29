@@ -9,6 +9,50 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 ## [Unreleased]
 
 ### Added
+- Suscripciones con Mercado Pago: link por plan ligado a un intento de pago,
+  webhook con firma HMAC, verificación de cada suscripción y cobro en la API de
+  Mercado Pago, confirmación al volver del pago, cancelación de la suscripción
+  anterior al cambiar de plan y vinculación manual por SUPERADMIN
+  (`docs/operations/suscripciones-mercadopago.md`).
+- Funciones por plan validadas en la API (402): roles personalizados,
+  importación Excel y compras desde Negocio; traslados, conteos y auditoría en
+  Empresarial. La interfaz muestra candados y explica qué plan las incluye.
+
+- Pasarela de pago propia con Checkout Bricks de Mercado Pago: suscripción con
+  tarjeta (renovación automática y mes gratis) y pago mensual con PSE (incluye
+  Nequi como banco), Efecty o tarjeta, con el diseño y la URL de la app.
+- Despliegue en producción: `Dockerfile` (web + API en un servicio, volumen
+  `/data`, usuario sin root), cabeceras de seguridad y guía
+  `docs/operations/despliegue.md` (Railway recomendado).
+- Prueba gratis en Render (`render.yaml`) con guía paso a paso y pagos de prueba
+  (`docs/operations/prueba-gratis.md`); SUPERADMIN inicial desde variables de entorno.
+
+- Sincronización 2 con el prototipo: fiado (ventas a crédito por cliente con
+  cupo y abonos en caja), adicionales por producto, menú lateral
+  personalizable por usuario, página «Mi cuenta» (cambiar contraseña y cerrar
+  las demás sesiones), restablecer la contraseña de empleados, ficha rápida
+  para crear el producto escaneado, estilo editorial y modo claro renovado,
+  copias de seguridad con fotos y restauración ensayada, SUPERADMIN desde
+  variables de entorno y migraciones 009 a 012 del prototipo.
+
+### Changed
+- `commerce`, `returns` y `count_reviews` pasan a `backend/routers/` con
+  imports directos (cierra PEN-23 y PEN-24).
+- TypeScript estricto (`strict` y `noUnusedLocals`).
+
+### Fixed
+- Los 401/403 llegan al navegador con cabeceras CORS (antes se veían como
+  «Failed to fetch»).
+- El resumen de bodega ya no responde error 500.
+
+### Security
+- react-router 7.18.7 corrige sus vulnerabilidades altas (PEN-09 parcial).
+
+### Removed
+- Plan Gratis. Un negocio sin plan vigente queda en solo lectura; el plan
+  Emprendedor incluye 1 mes de prueba gratis (una vez por negocio y por pagador).
+
+### Added
 - Repositorio oficial con `.gitignore`, README inicial y `.gitattributes`.
 - Configuración base: dependencias de npm y Python, `package-lock.json`,
   Vite, TypeScript, PostCSS, Vitest, pytest y `.env.example` comentado.
@@ -24,6 +68,8 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
   operations, evidence), matriz de evidencias y registro de pendientes.
 - Plan de etapas (`docs/plan-etapas.md`) y declaración de uso de IA.
 - ADR-001 (stack FastAPI + SQLite + React/Vite) y ADR-002 (flujo de ramas).
+- Backlog con la trazabilidad de los 20 RF, 12 RNF y 13 épicas
+  (`docs/backlog.md`) y sprints R1 a R5 del repositorio oficial (`docs/sprints/`).
 - Integración continua con GitHub Actions (`.github/workflows/ci.yml`):
   `npm ci`, Vitest, build de Vite, `pip install`, pytest, `npm audit` y
   `pip-audit` en cada pull request y en cada push a `main`.
@@ -45,6 +91,21 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 - Catálogo: productos con categorías por tipo de negocio, fotos, SKU
   automático por categoría cuando viene vacío, archivado e importación de
   productos nuevos desde Excel o CSV con vista previa y plantilla.
+- Ventas y caja: turnos con efectivo esperado y diferencia, ventas con
+  descuentos, impuesto y pagos mixtos, pagos locales (Nequi, Daviplata, Bre-B)
+  con referencia, devoluciones parciales y anulación solo en turnos abiertos.
+- Punto de venta con escáner de códigos, carritos guardados, billetes rápidos
+  y atajos de teclado; listado, detalle y registro manual de ventas,
+  reportes con exportación CSV y centro de alertas.
+- Clientes con historial de compras y preparación de facturación electrónica
+  (borradores internos; la emisión ante la DIAN queda pendiente de un
+  proveedor tecnológico, ver `docs/facturacion-colombia.md`).
+- Proveedores con los productos que suministran, y órdenes de compra que al
+  recibirse suman existencias y promedian el costo (costo promedio ponderado).
+- Bodega: entradas, salidas, mermas con motivo, ajustes, lotes y vencimientos,
+  ubicaciones, traslados entre ubicaciones, conteos físicos a ciegas con
+  aprobación de un encargado, historial de movimientos, resumen, alertas,
+  reportes, sugerencias de reposición y configuración.
 - Migraciones SQL numeradas 001 a 008 con control de versión y checksum.
 - Copias de seguridad verificadas, automáticas cada día y antes de migrar,
   y script de restauración.
@@ -56,6 +117,8 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
   referencias de pago únicas).
 
 ### Fixed
+- El Resumen de bodega ya no falla con error 500 al cargar los movimientos
+  recientes.
 - Crear empleados cuenta el límite del plan en la misma transacción.
 - Referencias de pago repetidas con otro formato («mp 0202») se rechazan, y
   renovar con una solicitud pendiente ya no la borra.
@@ -78,6 +141,8 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 - El CI exige que pasen las pruebas de backend y de frontend y que compile el build.
 
 ### Security
+- La clave idempotente de una venta queda ligada a su contenido y a su
+  usuario (hallazgo P1 #3), y no se anulan ventas de turnos cerrados (P2 #4).
 - Cambiar la existencia al editar un producto exige `inventory.adjust`
   (hallazgo P1 #1).
 - Informe de hallazgos de seguridad y calidad del 15 de noviembre

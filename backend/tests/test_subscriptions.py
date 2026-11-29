@@ -65,7 +65,8 @@ class World:
 def check_first_payment(world: World) -> None:
     owner, business = world.new_owner("primero@subs.local")
     pending = world.request(owner, "business")
-    assert pending["status"] == "pending_payment" and pending["plan"]["id"] == "free", "a first request must not unlock the paid plan"
+    assert pending["status"] == "pending_payment" and pending["plan"]["id"] == "none", "a first request must not unlock the paid plan"
+    assert pending["checkoutUrl"] is None, "without a configured link the request stays manual"
     response = world.platform(business, action="confirm_payment", paymentReference="MP-0001")
     assert response.status_code == 200, response.text
     active = response.json()
@@ -131,7 +132,7 @@ def check_expiry_while_renewal_pending(world: World) -> None:
     world.set_expiry(business, datetime.now(timezone.utc) - timedelta(minutes=1))
 
     lapsed = world.current(owner)
-    assert lapsed["plan"]["id"] == "free", "an expired plan must not stay in force while the renewal is pending"
+    assert lapsed["plan"]["id"] == "none", "an expired plan must not stay in force while the renewal is pending"
     assert lapsed["status"] == "pending_payment" and lapsed["pendingPlan"]["id"] == "business", "the renewal request must survive expiry"
 
     renewed = world.platform(business, action="confirm_payment", paymentReference="MP-0302").json()
@@ -153,7 +154,7 @@ def check_renew_after_expiry_uses_last_plan(world: World) -> None:
 
 def check_renew_validation_and_cancel(world: World) -> None:
     owner, business = world.new_owner("validar@subs.local")
-    assert world.platform(business, action="renew", paymentReference="MP-0501").status_code == 422, "a never-paid free business needs an explicit plan"
+    assert world.platform(business, action="renew", paymentReference="MP-0501").status_code == 422, "a never-paid business needs an explicit plan"
     assert world.platform(business, action="renew", planId="business", paymentReference="abc").status_code == 422, "short references are rejected"
     assert world.platform(business, action="renew", planId="business", paymentReference="MP-0502").status_code == 200
 
@@ -174,26 +175,44 @@ def check_renew_validation_and_cancel(world: World) -> None:
     assert world.client.patch(f"/api/platform/subscriptions/{business}", headers=owner, json={"action": "renew", "planId": "business", "paymentReference": "MP-0504"}).status_code == 403
 
 
+def check_public_plans_and_no_free(world: World) -> None:
+    plans = world.client.get("/api/subscription/plans").json()
+    assert [plan["id"] for plan in plans] == ["entrepreneur", "business", "enterprise"], "there is no free plan"
+    assert all("paymentUrl" not in plan for plan in plans), "payment links are only handed out to a logged-in owner"
+    trial = {plan["id"]: plan["trialDays"] for plan in plans}
+    assert trial == {"entrepreneur": 30, "business": 0, "enterprise": 0}, "only the cheapest plan has the 1-month trial"
+    features = {plan["id"]: set(plan["features"]) for plan in plans}
+    assert features["entrepreneur"] < features["business"] < features["enterprise"], "each plan includes the previous one"
+
+    owner, _ = world.new_owner("sinplan@subs.local")
+    assert world.client.put("/api/subscription", headers=owner, json={"planId": "free"}).status_code == 422
+    current = world.current(owner)
+    assert current["plan"]["id"] == "none" and current["inForce"] is False and current["trialAvailable"] is True
+    info = world.client.get("/api/subscription/features", headers=owner).json()
+    assert info["planId"] == "none" and info["features"] == []
+
+
 def check_payment_links(world: World) -> None:
     from backend.core import config
+    from backend.services import mercadopago as mp
+
+    good = "https://www.mercadopago.com.co/subscriptions/checkout?preapproval_plan_id=2c938084726fca480172750000000000"
+    assert mp.parse_plan_link("  " + good + "  ")["mpPlanId"] == "2c938084726fca480172750000000000"
+    for bad in ("javascript:alert(1)", "http://www.mercadopago.com.co/subscriptions/checkout?preapproval_plan_id=2c938084726fca48",
+                "https://mercadopago.com.co.evil.example/subscriptions/checkout?preapproval_plan_id=2c938084726fca48",
+                "https://user:pass@www.mercadopago.com.co/subscriptions/checkout?preapproval_plan_id=2c938084726fca48",
+                "https://www.mercadopago.com.co/subscriptions/checkout", "https://www.mercadopago.com.co/x?preapproval_plan_id=../../a"):
+        assert mp.parse_plan_link(bad) is None, bad
 
     original = dict(config.SUBSCRIPTION_PAYMENT_LINKS)
     try:
-        def links() -> dict:
-            return {plan["id"]: plan["paymentUrl"] for plan in world.client.get("/api/subscription/plans").json()}
-
-        config.SUBSCRIPTION_PAYMENT_LINKS.update({"entrepreneur": "", "business": "", "enterprise": ""})
-        assert links() == {"free": None, "entrepreneur": None, "business": None, "enterprise": None}, "empty links must not show a pay button"
-
-        config.SUBSCRIPTION_PAYMENT_LINKS.update({
-            "entrepreneur": "  https://www.mercadopago.com.co/subscriptions/checkout?preapproval_plan_id=abc  ",
-            "business": "javascript:alert(1)",
-            "enterprise": "http://inseguro.example/plan",
-        })
-        result = links()
-        assert result["entrepreneur"] == "https://www.mercadopago.com.co/subscriptions/checkout?preapproval_plan_id=abc"
-        assert result["business"] is None and result["enterprise"] is None, "only https links are exposed"
-        assert result["free"] is None
+        config.SUBSCRIPTION_PAYMENT_LINKS.update({"entrepreneur": good, "entrepreneur_no_trial": "", "business": "javascript:alert(1)", "enterprise": ""})
+        owner, business = world.new_owner("links@subs.local")
+        response = world.request(owner, "entrepreneur")
+        assert response["checkoutUrl"].startswith(good + "&external_reference=CHK"), response["checkoutUrl"]
+        assert business not in response["checkoutUrl"], "the business id is never exposed in the link"
+        assert response["checkoutWithTrial"] is True
+        assert world.request(owner, "business")["checkoutUrl"] is None, "invalid links are never handed out"
     finally:
         config.SUBSCRIPTION_PAYMENT_LINKS.clear()
         config.SUBSCRIPTION_PAYMENT_LINKS.update(original)
@@ -202,6 +221,7 @@ def check_payment_links(world: World) -> None:
 def run() -> None:
     with TestClient(app) as client:
         world = World(client)
+        check_public_plans_and_no_free(world)
         check_payment_links(world)
         check_first_payment(world)
         check_early_renewal_keeps_plan_and_days(world)

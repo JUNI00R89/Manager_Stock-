@@ -98,3 +98,36 @@ autor (ver `CONTRIBUTING.md`).
 | Validación humana | |
 | Limitaciones | |
 | Responsabilidad | Frank Junior Benítez Mosquera (catálogo); Miguel Ángel Castilla Bedoya (formulario de producto y recorte de fotos) |
+
+### Etapa 6 — `feat/ventas-caja`
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Lista de archivos y dependencias de ventas, caja, clientes, facturación y devoluciones; revisión de autoría con Frank (en el historial del prototipo todo figura con su correo); copia sin cambios en commits separados por autor; registro en `backend/main.py` (incluye los nombres que `commerce.py` y `returns.py` leen de `main`) y en `routes.tsx`; prueba nueva `test_sales_review_findings.py`; verificación en el navegador integrado; documentación. |
+| Autoría | **Fabián Marín Montoya**: backend de ventas, caja y devoluciones (`routers/{sales,cash}.py`, `services/{sales,cash}.py`, `returns.py`), clientes y facturación (`commerce.py`, `docs/facturacion-colombia.md`, páginas `Customers`, `Billing`, `CustomerPicker`) y sus pruebas. **Miguel Ángel Castilla Bedoya**: punto de venta (`POS.tsx`, `BarcodeScanner.tsx`, `SavedCarts.tsx`, `quickCash.ts`). **Frank Junior Benítez Mosquera**: páginas de ventas, detalle, nueva venta, reportes y alertas, utilidades CSV y de pagos, registro en `main.py` y rutas, prueba de los hallazgos #3 y #4 y documentación. |
+| Partes afectadas | Copiados sin cambios: los archivos listados en «Autoría» y las pruebas `test_cash_sessions`, `test_custom_roles`, `test_flow_sale_cash_report`, `test_pagos_locales`, `test_return_permissions`, `test_commerce`, `test_cashier_customers`, `csv.test.ts`, `paymentLabel.test.ts`, `quickCash.test.ts`. Modificados: `backend/main.py` y `src/app/routes.tsx` (solo registro). Nuevo: `backend/tests/test_sales_review_findings.py`. También `ATTRIBUTIONS.md`, `docs/*`, `CHANGELOG.md`. |
+| Validación humana | |
+| Limitaciones | |
+| Responsabilidad | Fabián Marín Montoya (ventas, caja y clientes); Miguel Ángel Castilla Bedoya (punto de venta) |
+
+### Etapa 7 — `feat/inventario-bodega`
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Lista de archivos y dependencias de inventario, bodega y proveedores; ensayo previo en una copia aparte; revisión de autoría con Frank (en el historial del prototipo todo figura con su correo); copia sin cambios en commits separados por autor; registro en `backend/main.py` (incluye los nombres que `count_reviews.py` lee de `main`) y en `routes.tsx`; corrección del Resumen de bodega portada del prototipo (`8e53cef`) con su prueba; recorrido de las pantallas en la app real con Chromium automatizado; documentación. |
+| Autoría | **Miguel Ángel Castilla Bedoya**: backend de inventario y bodega (`routers/{inventory,inventory_counts,inventory_reports,inventory_transfers}.py`, `count_reviews.py`), proveedores y órdenes de compra (`routers/{suppliers,purchase_orders}.py`) y las pruebas `test_inventory_cost.py` y `test_business_type_cleanup.py`. **Frank Junior Benítez Mosquera**: pantallas de bodega, movimientos y proveedores (`pages/warehouse/*`, `pages/inventory/Movements.tsx`, `pages/{Suppliers,NewSupplier}.tsx`, `components/ui/checkbox.tsx`), corrección del Resumen de bodega y `test_inventory_overview.py`, registro en `main.py` y rutas, y documentación. |
+| Partes afectadas | Copiados sin cambios: los archivos listados en «Autoría» y `pages/warehouse/shared.test.ts`. Modificados: `backend/main.py` y `src/app/routes.tsx` (solo registro) y `backend/routers/inventory.py` (corrección del prototipo). Nuevo en el oficial: `backend/tests/test_inventory_overview.py`. También `docs/*` y `CHANGELOG.md`. |
+| Validación humana | |
+| Limitaciones | |
+| Responsabilidad | Miguel Ángel Castilla Bedoya (backend de inventario, bodega y proveedores); Frank Junior Benítez Mosquera (pantallas) |
+
+### Sincronización 2 — `chore/sincronizar-prototipo-2`
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Revisión de los PR #17 a #30 del prototipo; clasificación archivo por archivo frente al oficial (copiar, fusionar o nuevo); fusión de tres vías de los archivos con cambios propios del oficial (Mercado Pago y etapa 7), resolviendo conflictos en `middleware.py`, `main.py`, `Layout.tsx`, `Products.tsx` y `routes.tsx` sin perder las funciones por plan ni el webhook; adaptación de dos pruebas a la regla «sin plan gratis»; actualización de react-router revisando el lockfile; activación de TypeScript estricto; verificación en el navegador integrado; documentación. |
+| Autoría | Frank Junior Benítez Mosquera. En el prototipo, todos los cambios traídos figuran con su correo, salvo tres commits del PR #30 (escáner con ficha rápida, producto escaneado que se queda en pantalla y Android) que aparecen con autor «Claude»: se escribieron con asistencia de IA en una sesión de Frank y aquí quedan a su nombre, con el uso de IA declarado en este archivo. Android no se porta. |
+| Partes afectadas | Backend: `main.py`, `core/{middleware,security}.py`, `routers/{auth,business,catalog,sales,inventory,commerce,returns,count_reviews,customer_credit,product_options}.py`, `services/{cash,sales,product_options}.py`, `schemas.py`, `backups.py`, `database/schema.sql`, migraciones 009–012, `scripts/backup_database.py` y pruebas. Frontend: pantallas, contextos y servicios ya portados, 16 archivos nuevos y sus pruebas, `package.json`, `package-lock.json`, `tsconfig.json`. |
+| Validación humana | |
+| Limitaciones | |
+| Responsabilidad | Frank Junior Benítez Mosquera (sincronización); Fabián Marín Montoya (revisión de seguridad y cuentas) |

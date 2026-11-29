@@ -1,15 +1,60 @@
 import { lazy, Suspense } from 'react';
+const Account = lazy(() => import('./pages/Account').then(module => ({ default: module.Account })));
 import { createBrowserRouter, Navigate, useLocation, useNavigate, useRouteError } from 'react-router';
 import { useAuth } from './context/AuthContext';
 import { useBusiness } from './context/BusinessContext';
 import { canAccessPath } from './security/permissions';
+import { isInstalledApp } from './services/desktop';
 const Login = lazy(() => import('./pages/Login').then(module => ({ default: module.Login })));
 const Register = lazy(() => import('./pages/Register').then(module => ({ default: module.Register })));
 const BusinessSetup = lazy(() => import('./pages/BusinessSetup').then(module => ({ default: module.BusinessSetup })));
 const Dashboard = lazy(() => import('./pages/Dashboard').then(module => ({ default: module.Dashboard })));
 const Products = lazy(() => import('./pages/Products').then(module => ({ default: module.Products })));
 const NewProduct = lazy(() => import('./pages/NewProduct').then(module => ({ default: module.NewProduct })));
+const Suppliers = lazy(() => import('./pages/Suppliers').then(module => ({ default: module.Suppliers })));
+const NewSupplier = lazy(() => import('./pages/NewSupplier').then(module => ({ default: module.NewSupplier })));
+const CountReviews = lazy(() =>
+  import('./pages/warehouse/CountReviews').then(module => ({ default: module.CountReviews })),
+);
+const Locations = lazy(() => import('./pages/warehouse/Locations').then(module => ({ default: module.Locations })));
+const WarehouseOverview = lazy(() =>
+  import('./pages/warehouse/Overview').then(module => ({ default: module.WarehouseOverview })),
+);
+const WarehouseEntries = lazy(() =>
+  import('./pages/warehouse/Entries').then(module => ({ default: module.WarehouseEntries })),
+);
+const WarehouseExits = lazy(() =>
+  import('./pages/warehouse/Exits').then(module => ({ default: module.WarehouseExits })),
+);
+const WarehouseAdjustments = lazy(() =>
+  import('./pages/warehouse/Adjustments').then(module => ({ default: module.WarehouseAdjustments })),
+);
+const WarehouseLots = lazy(() => import('./pages/warehouse/Lots').then(module => ({ default: module.WarehouseLots })));
+const WarehousePurchaseOrders = lazy(() =>
+  import('./pages/warehouse/PurchaseOrders').then(module => ({ default: module.WarehousePurchaseOrders })),
+);
+const WarehouseTransfers = lazy(() =>
+  import('./pages/warehouse/Transfers').then(module => ({ default: module.WarehouseTransfers })),
+);
+const WarehouseReports = lazy(() =>
+  import('./pages/warehouse/Reports').then(module => ({ default: module.WarehouseReports })),
+);
+const WarehouseSettings = lazy(() =>
+  import('./pages/warehouse/Settings').then(module => ({ default: module.WarehouseSettings })),
+);
+const Movements = lazy(() => import('./pages/inventory/Movements').then(module => ({ default: module.Movements })));
+const Sales = lazy(() => import('./pages/Sales').then(module => ({ default: module.Sales })));
+const NewSale = lazy(() => import('./pages/NewSale').then(module => ({ default: module.NewSale })));
+const SaleDetail = lazy(() => import('./pages/SaleDetail').then(module => ({ default: module.SaleDetail })));
+const POS = lazy(() => import('./pages/POS').then(module => ({ default: module.POS })));
+const Notifications = lazy(() => import('./pages/Notifications').then(module => ({ default: module.Notifications })));
+const Reports = lazy(() => import('./pages/Reports').then(module => ({ default: module.Reports })));
+const Customers = lazy(() => import('./pages/Customers').then(module => ({ default: module.Customers })));
+const Billing = lazy(() => import('./pages/Billing').then(module => ({ default: module.Billing })));
 const Subscription = lazy(() => import('./pages/Subscription').then(module => ({ default: module.Subscription })));
+const SubscriptionCheckout = lazy(() =>
+  import('./pages/SubscriptionCheckout').then(module => ({ default: module.SubscriptionCheckout })),
+);
 const Settings = lazy(() => import('./pages/Settings').then(module => ({ default: module.Settings })));
 const UsersRoles = lazy(() => import('./pages/UsersRoles').then(module => ({ default: module.UsersRoles })));
 const ActivityLog = lazy(() => import('./pages/ActivityLog').then(module => ({ default: module.ActivityLog })));
@@ -19,6 +64,7 @@ const SuspendedBusiness = lazy(() =>
 const LandingPage = lazy(() => import('./pages/LandingPage').then(module => ({ default: module.LandingPage })));
 const Downloads = lazy(() => import('./pages/Downloads').then(module => ({ default: module.Downloads })));
 import { AppShell } from './components/AppShell';
+import { PlanGate } from './components/PlanGate';
 
 function Waiting() {
   return (
@@ -169,9 +215,8 @@ const appRoute = (path: string, element: React.ReactNode) => ({
 export const router = createBrowserRouter([
   appRoute(
     '/',
-    <PublicRoute>
-      <LandingPage />
-    </PublicRoute>,
+    // The sales landing page is for the website; an installed app (desktop or Android) opens on the login.
+    <PublicRoute>{isInstalledApp() ? <Navigate to="/login" replace /> : <LandingPage />}</PublicRoute>,
   ),
   appRoute('/descargas', <Downloads />),
   appRoute(
@@ -199,13 +244,70 @@ export const router = createBrowserRouter([
     errorElement: <RouteErrorFallback />,
     children: [
       { path: 'dashboard', element: <Dashboard /> },
-      { path: 'activity', element: <ActivityLog /> },
+      { path: 'pos', element: <POS /> },
+      { path: 'sales', element: <Sales /> },
+      { path: 'sales/new', element: <NewSale /> },
+      { path: 'sales/:id', element: <SaleDetail /> },
+      { path: 'reports', element: <Reports /> },
+      {
+        path: 'activity',
+        element: (
+          <PlanGate feature="audit_log">
+            <ActivityLog />
+          </PlanGate>
+        ),
+      },
       { path: 'products', element: <Products /> },
       { path: 'products/new', element: <NewProduct /> },
       { path: 'products/:id/edit', element: <NewProduct /> },
+      { path: 'suppliers', element: <Suppliers /> },
+      { path: 'suppliers/new', element: <NewSupplier /> },
+      { path: 'suppliers/:id/edit', element: <NewSupplier /> },
+      { path: 'inventory/transfers', element: <Navigate to="/warehouse/transfers" replace /> },
+      { path: 'inventory/physical-count', element: <Navigate to="/warehouse/counts" replace /> },
+      { path: 'inventory/movements', element: <Navigate to="/warehouse/movements" replace /> },
+      { path: 'warehouse', element: <WarehouseOverview /> },
+      { path: 'warehouse/entries', element: <WarehouseEntries /> },
+      { path: 'warehouse/exits', element: <WarehouseExits mode="exit" /> },
+      { path: 'warehouse/waste', element: <WarehouseExits mode="waste" /> },
+      { path: 'warehouse/adjustments', element: <WarehouseAdjustments /> },
+      { path: 'warehouse/lots', element: <WarehouseLots /> },
+      {
+        path: 'warehouse/purchase-orders',
+        element: (
+          <PlanGate feature="purchasing">
+            <WarehousePurchaseOrders />
+          </PlanGate>
+        ),
+      },
+      {
+        path: 'warehouse/counts',
+        element: (
+          <PlanGate feature="inventory_counts">
+            <CountReviews />
+          </PlanGate>
+        ),
+      },
+      {
+        path: 'warehouse/transfers',
+        element: (
+          <PlanGate feature="transfers">
+            <WarehouseTransfers />
+          </PlanGate>
+        ),
+      },
+      { path: 'warehouse/locations', element: <Locations /> },
+      { path: 'warehouse/movements', element: <Movements /> },
+      { path: 'warehouse/reports', element: <WarehouseReports /> },
+      { path: 'warehouse/settings', element: <WarehouseSettings /> },
+      { path: 'customers', element: <Customers /> },
+      { path: 'billing', element: <Billing /> },
+      { path: 'notifications', element: <Notifications /> },
       { path: 'users-roles', element: <UsersRoles /> },
       { path: 'subscription', element: <Subscription /> },
+      { path: 'subscription/checkout', element: <SubscriptionCheckout /> },
       { path: 'settings', element: <Settings /> },
+      { path: 'account', element: <Account /> },
     ].map(route => ({ ...route, element: <Suspense fallback={loadingPage}>{route.element}</Suspense> })),
   },
   appRoute('*', <NotFound />),

@@ -183,7 +183,7 @@ def init_database() -> None:
             CREATE INDEX IF NOT EXISTS idx_support_messages_case ON support_messages(case_id,id);
             CREATE TABLE IF NOT EXISTS business_subscriptions (
                 business_id TEXT PRIMARY KEY REFERENCES businesses(id) ON DELETE CASCADE,
-                plan_id TEXT NOT NULL DEFAULT 'free',
+                plan_id TEXT NOT NULL DEFAULT 'none',
                 status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','pending_payment','expired','cancelled')),
                 pending_plan_id TEXT,
                 started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,

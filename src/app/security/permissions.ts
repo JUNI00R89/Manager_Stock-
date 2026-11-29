@@ -72,6 +72,8 @@ export function canAccessPath(
   if (role === 'superadmin') return path === '/platform' || path.startsWith('/platform/');
   if (path === '/platform' || path.startsWith('/platform/')) return false;
   if (path === '/business-setup') return role === 'owner';
+  // Own account (password, sessions): every business role, whatever its permissions.
+  if (path === '/account') return true;
 
   if (customPermissions?.includes('inventory.adjust')) customPermissions = [...customPermissions, 'inventory.count'];
   if (customPermissions !== undefined) {
@@ -104,7 +106,11 @@ export function canAccessPath(
     if (path.startsWith('/sales/') && path !== '/sales/new' && !/^\/sales\/[^/]+$/.test(path)) return false;
   }
 
-  if (role === 'business_admin' && (path === '/settings' || path === '/subscription')) return false;
+  if (
+    role === 'business_admin' &&
+    (path === '/settings' || path === '/subscription' || path.startsWith('/subscription/'))
+  )
+    return false;
 
   if (config) {
     if (path.startsWith('/restaurant/') && config.type !== 'restaurant') return false;

@@ -26,8 +26,8 @@ def run() -> None:
         business_id = client.get("/api/auth/me", headers=h).json()["businessId"]
         new_user = lambda email: client.post("/api/users", headers=h, json={"name": "Caja", "email": email, "password": "PruebaSegura123!", "role": "cashier"})  # noqa: E731
 
-        full = new_user("caja1@test.local")
-        assert full.status_code == 409 and "usuarios" in full.json()["detail"], "free plan: only the owner"
+        no_plan = new_user("caja1@test.local")
+        assert no_plan.status_code == 402 and no_plan.json()["code"] == "SUBSCRIPTION_REQUIRED", "no free plan: a business without a plan cannot add users"
 
         with closing(sqlite3.connect(DB)) as conn:
             conn.execute("INSERT OR REPLACE INTO business_subscriptions (business_id,plan_id,status) VALUES (?,'entrepreneur','active')", (business_id,))
@@ -37,7 +37,7 @@ def run() -> None:
         assert new_user("caja2@test.local").status_code == 201, "a failed duplicate does not use a slot"
         assert new_user("caja3@test.local").status_code == 409, "entrepreneur plan: 3 users in total"
 
-    print("OK: plan user limit holds, duplicates do not consume a slot.")
+    print("OK: no-plan businesses are read-only; plan user limit holds, duplicates do not consume a slot.")
     TEMP.cleanup()
 
 
