@@ -97,3 +97,13 @@ funciona; el dashboard muestra el aviso de PEN-14.
 | `test_customer_credit.py` | Fiado: cupo, abonos y devoluciones |
 | `test_inventory_locations.py` | Ubicaciones por defecto protegidas y stock negativo con permiso propio |
 | Frontend | `BarcodeScanner`, `ResetPasswordDialog`, `Account`, `Locations`, `productOptions`, `abonoReceipt`, `productLookup`, `salesSummary`, `themeWave`, `installedApp`, `desktopConnected` |
+
+## Pruebas agregadas en la etapa 9 (hotel)
+
+| Archivo | Cubre |
+|---|---|
+| `test_hotel_charges.py` | Consumos a la habitación, inventario, reintento, cancelación, cierre y aislamiento |
+| `test_hotel_payments.py` | Abonos parciales, medios de pago, caja, recibo inmutable y permisos |
+| `test_hotel_schedule_refunds.py` | Mover reservas, cruces, reservas y devoluciones concurrentes, ingresos y zona horaria |
+| `test_restaurant_hotel_regressions.py` | Pedidos compartidos, transiciones en conflicto, limpieza persistida |
+| `test_hotel_browser.py`, `test_hotel_local_browser.py` | De navegador (Playwright); solo con `MANAGER_STOCK_E2E=1` |

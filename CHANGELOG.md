@@ -9,6 +9,10 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 ## [Unreleased]
 
 ### Added
+- Hotel (etapa 9): pantalla «Hoy» con llegadas y salidas, calendario de
+  disponibilidad para mover reservas, habitaciones, cuenta del huésped con
+  consumos que descuentan inventario, abonos en caja, devoluciones, recibo
+  imprimible, tablero de limpieza e informe de ingresos.
 - Suscripciones con Mercado Pago: link por plan ligado a un intento de pago,
   webhook con firma HMAC, verificación de cada suscripción y cobro en la API de
   Mercado Pago, confirmación al volver del pago, cancelación de la suscripción
