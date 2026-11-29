@@ -58,6 +58,17 @@ const SubscriptionCheckout = lazy(() =>
 const Settings = lazy(() => import('./pages/Settings').then(module => ({ default: module.Settings })));
 const UsersRoles = lazy(() => import('./pages/UsersRoles').then(module => ({ default: module.UsersRoles })));
 const ActivityLog = lazy(() => import('./pages/ActivityLog').then(module => ({ default: module.ActivityLog })));
+const Tables = lazy(() => import('./pages/restaurant/Tables').then(module => ({ default: module.Tables })));
+const Kitchen = lazy(() => import('./pages/restaurant/Kitchen').then(module => ({ default: module.Kitchen })));
+const Waiter = lazy(() => import('./pages/restaurant/Waiter').then(module => ({ default: module.Waiter })));
+const Orders = lazy(() => import('./pages/restaurant/Orders').then(module => ({ default: module.Orders })));
+const RestaurantCatalog = lazy(() =>
+  import('./pages/restaurant/Catalog').then(module => ({ default: module.Catalog })),
+);
+const RestaurantSettingsPage = lazy(() =>
+  import('./pages/restaurant/Settings').then(module => ({ default: module.RestaurantSettingsPage })),
+);
+const Recipes = lazy(() => import('./pages/restaurant/Recipes').then(module => ({ default: module.Recipes })));
 const SuspendedBusiness = lazy(() =>
   import('./pages/SuspendedBusiness').then(module => ({ default: module.SuspendedBusiness })),
 );
@@ -300,6 +311,13 @@ export const router = createBrowserRouter([
       { path: 'warehouse/movements', element: <Movements /> },
       { path: 'warehouse/reports', element: <WarehouseReports /> },
       { path: 'warehouse/settings', element: <WarehouseSettings /> },
+      { path: 'restaurant/tables', element: <Tables /> },
+      { path: 'restaurant/kitchen', element: <Kitchen /> },
+      { path: 'restaurant/waiter', element: <Waiter /> },
+      { path: 'restaurant/orders', element: <Orders /> },
+      { path: 'restaurant/catalog', element: <RestaurantCatalog /> },
+      { path: 'restaurant/recipes', element: <Recipes /> },
+      { path: 'restaurant/settings', element: <RestaurantSettingsPage /> },
       { path: 'customers', element: <Customers /> },
       { path: 'billing', element: <Billing /> },
       { path: 'notifications', element: <Notifications /> },
