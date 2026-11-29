@@ -36,3 +36,9 @@ y los aplica `backend/migrations.py`, registrándolos en `schema_migrations`
 | 006_service_returns | Montos devueltos de servicios | Servicios |
 | 007_sale_request_hash | Huella del contenido de la venta (idempotencia) | Ventas |
 | 008_digital_payment_provider | Proveedor y referencia de pagos digitales | Ventas |
+| 013_mercadopago_subscriptions | Suscripciones con Mercado Pago, sin plan gratis y con prueba de un mes | Suscripciones |
+| 014_mercadopago_own_checkout | Pasarela de pago propia con Mercado Pago | Suscripciones |
+
+Los números 009 a 012 quedan reservados para las migraciones del prototipo
+(fiado, menú por usuario, adicionales y tabla `users` antigua) y el 015 para
+la rama de plantillas a medida; ver la regla en ADR-004.
