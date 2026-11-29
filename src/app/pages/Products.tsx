@@ -1,6 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { AlertTriangle, Boxes, Edit3, FileSpreadsheet, History, Package, Plus, Search, Trash2 } from 'lucide-react';
+import {
+  AlertTriangle,
+  Boxes,
+  Edit3,
+  FileSpreadsheet,
+  History,
+  Lock,
+  Package,
+  Plus,
+  Search,
+  Trash2,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { toastError } from '../utils/notifications';
 import { Layout } from '../components/Layout';
@@ -14,6 +25,8 @@ import { dataService } from '../services/dataService';
 import { useBusiness } from '../context/BusinessContext';
 import { useAuth } from '../context/AuthContext';
 import { canAccessPath } from '../security/permissions';
+import { usePlanFeatures } from '../components/PlanGate';
+import { cheapestPlanWith } from '../utils/plans';
 import type { Product } from '../utils/types';
 import { formatMoney as money } from '../utils/restaurantFormat';
 
@@ -46,6 +59,7 @@ export function Products() {
   const [loading, setLoading] = useState(true);
   const [productToDelete, setProductToDelete] = useState<Product | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const importAllowed = usePlanFeatures().has('product_import');
 
   const load = async () => {
     try {
@@ -111,8 +125,19 @@ export function Products() {
           </div>
           {canCreateProduct && (
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={() => setImportOpen(true)} className="h-11">
-                <FileSpreadsheet className="mr-2 h-4 w-4" />
+              <Button
+                variant="outline"
+                onClick={() =>
+                  importAllowed
+                    ? setImportOpen(true)
+                    : toast.info(
+                        `La importación desde Excel está incluida desde el plan ${cheapestPlanWith('product_import')?.name}.`,
+                      )
+                }
+                className="h-11"
+                title={importAllowed ? undefined : 'No incluido en tu plan'}
+              >
+                {importAllowed ? <FileSpreadsheet className="mr-2 h-4 w-4" /> : <Lock className="mr-2 h-4 w-4" />}
                 Importar desde Excel
               </Button>
               <Button

@@ -19,6 +19,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from openpyxl import Workbook  # noqa: E402
 
 from backend.main import app  # noqa: E402
+from backend.tests.plan_support import activate_all_plans  # noqa: E402
 from backend.services.product_import import read_rows  # noqa: E402
 
 RETAIL = {"type": "retail", "name": "Tienda Import", "currency": "COP", "taxRate": 0,
@@ -38,6 +39,7 @@ def xlsx_body(rows: list[list], name: str = "productos.xlsx") -> dict:
 
 def owner(client: TestClient, email: str) -> dict:
     token = client.post("/api/auth/register", json={"name": "Dueño Import", "email": email, "password": "PruebaSegura123!"}).json()["access_token"]
+    activate_all_plans()
     headers = {"Authorization": f"Bearer {token}"}
     assert client.put("/api/business/config", headers=headers, json=RETAIL).status_code == 200
     return headers
@@ -136,12 +138,17 @@ def run() -> None:
         raced = client.post("/api/products/import", headers=h, json=xlsx_body(late))
         assert raced.status_code == 200 and raced.json()["created"] == 0 and raced.json()["skipped"] == [{"row": 2, "sku": "NEW1", "name": "Nuevo"}]
 
-        # Plan limit (free plan: 100 active products). Fill up to 98, then import 3.
+        # Plan limit (Negocio: 5.000 active products; import needs Negocio or higher). Fill up to 4.998, then import 3.
         bid = business_id(client, h)
+        sql("UPDATE business_subscriptions SET plan_id='business' WHERE business_id=?", (bid,))
         active = sql("SELECT count(*) FROM products WHERE business_id=? AND active=1", (bid,))[0][0]
-        for i in range(98 - active):
-            sql("INSERT INTO products (id,business_id,name,sku,category,price,cost,stock,min_stock) VALUES (?,?,?,?,?,?,?,?,?)",
-                (f"PRD-FILL{i:04d}", bid, f"Relleno {i}", f"FILL{i}", "Bebidas", 1, 0, 0, 0))
+        conn = sqlite3.connect(DB)
+        try:
+            conn.executemany("INSERT INTO products (id,business_id,name,sku,category,price,cost,stock,min_stock) VALUES (?,?,?,?,?,?,?,?,?)",
+                             [(f"PRD-FILL{i:04d}", bid, f"Relleno {i}", f"FILL{i}", "Bebidas", 1, 0, 0, 0) for i in range(4998 - active)])
+            conn.commit()
+        finally:
+            conn.close()
         limited = client.post("/api/products/import", headers=h, json=xlsx_body([["L1", "LIM1", "Bebidas", 1, 0], ["L2", "LIM2", "Bebidas", 1, 0], ["L3", "LIM3", "Bebidas", 1, 0]])).json()
         assert limited["created"] == 2 and len(limited["errors"]) == 1 and "plan" in limited["errors"][0]["message"].lower(), limited
 
@@ -151,8 +158,14 @@ def run() -> None:
         assert [p["sku"] for p in other_preview["toCreate"]] == ["LE1", "QU1", "JA1", "AG1"]
         assert client.post("/api/products/import", headers=other, json=xlsx_body(rows)).json()["created"] == 4
 
-        # A cashier cannot import.
+        # Emprendedor does not include bulk import: the API answers 402, not just a hidden button.
         sql("UPDATE business_subscriptions SET plan_id='entrepreneur' WHERE business_id=?", (bid,))
+        locked = client.post("/api/products/import/preview", headers=h, json=xlsx_body(late))
+        assert locked.status_code == 402 and locked.json()["code"] == "PLAN_FEATURE_LOCKED", locked.text
+        sql("DELETE FROM products WHERE business_id=? AND sku LIKE 'FILL%'", (bid,))
+
+        # A cashier cannot import.
+        sql("UPDATE business_subscriptions SET plan_id='business' WHERE business_id=?", (bid,))
         assert client.post("/api/users", headers=h, json={"name": "Caja", "email": "caja-import@test.local", "password": "PruebaSegura123!", "role": "cashier"}).status_code == 201
         cashier_token = client.post("/api/auth/login", json={"email": "caja-import@test.local", "password": "PruebaSegura123!"}).json()["access_token"]
         cashier = {"Authorization": f"Bearer {cashier_token}"}

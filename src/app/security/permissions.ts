@@ -104,7 +104,11 @@ export function canAccessPath(
     if (path.startsWith('/sales/') && path !== '/sales/new' && !/^\/sales\/[^/]+$/.test(path)) return false;
   }
 
-  if (role === 'business_admin' && (path === '/settings' || path === '/subscription')) return false;
+  if (
+    role === 'business_admin' &&
+    (path === '/settings' || path === '/subscription' || path.startsWith('/subscription/'))
+  )
+    return false;
 
   if (config) {
     if (path.startsWith('/restaurant/') && config.type !== 'restaurant') return false;

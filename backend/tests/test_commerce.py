@@ -12,6 +12,7 @@ os.environ['MANAGER_STOCK_DB'] = str(Path(TEMP.name) / 'test.db')
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from fastapi.testclient import TestClient
 from backend.main import app, connection
+from backend.tests.plan_support import activate_all_plans  # noqa: E402
 from backend.migrations import migrate
 
 
@@ -19,6 +20,7 @@ def run():
     with TestClient(app) as c:
         def owner(name):
             r = c.post('/api/auth/register', json={'name': name, 'email': name + '@test.local', 'password': 'TestPassword123!'})
+            activate_all_plans()
             r.raise_for_status()
             h = {'Authorization': 'Bearer ' + r.json()['access_token']}
             c.put('/api/business/config', headers=h, json={'type': 'retail', 'name': name, 'currency': 'COP', 'taxRate': .19, 'features': {'inventory': True, 'pos': True}}).raise_for_status()

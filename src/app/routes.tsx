@@ -50,6 +50,9 @@ const Reports = lazy(() => import('./pages/Reports').then(module => ({ default: 
 const Customers = lazy(() => import('./pages/Customers').then(module => ({ default: module.Customers })));
 const Billing = lazy(() => import('./pages/Billing').then(module => ({ default: module.Billing })));
 const Subscription = lazy(() => import('./pages/Subscription').then(module => ({ default: module.Subscription })));
+const SubscriptionCheckout = lazy(() =>
+  import('./pages/SubscriptionCheckout').then(module => ({ default: module.SubscriptionCheckout })),
+);
 const Settings = lazy(() => import('./pages/Settings').then(module => ({ default: module.Settings })));
 const UsersRoles = lazy(() => import('./pages/UsersRoles').then(module => ({ default: module.UsersRoles })));
 const ActivityLog = lazy(() => import('./pages/ActivityLog').then(module => ({ default: module.ActivityLog })));
@@ -59,6 +62,7 @@ const SuspendedBusiness = lazy(() =>
 const LandingPage = lazy(() => import('./pages/LandingPage').then(module => ({ default: module.LandingPage })));
 const Downloads = lazy(() => import('./pages/Downloads').then(module => ({ default: module.Downloads })));
 import { AppShell } from './components/AppShell';
+import { PlanGate } from './components/PlanGate';
 
 function Waiting() {
   return (
@@ -244,7 +248,14 @@ export const router = createBrowserRouter([
       { path: 'sales/new', element: <NewSale /> },
       { path: 'sales/:id', element: <SaleDetail /> },
       { path: 'reports', element: <Reports /> },
-      { path: 'activity', element: <ActivityLog /> },
+      {
+        path: 'activity',
+        element: (
+          <PlanGate feature="audit_log">
+            <ActivityLog />
+          </PlanGate>
+        ),
+      },
       { path: 'products', element: <Products /> },
       { path: 'products/new', element: <NewProduct /> },
       { path: 'products/:id/edit', element: <NewProduct /> },
@@ -260,9 +271,30 @@ export const router = createBrowserRouter([
       { path: 'warehouse/waste', element: <WarehouseExits mode="waste" /> },
       { path: 'warehouse/adjustments', element: <WarehouseAdjustments /> },
       { path: 'warehouse/lots', element: <WarehouseLots /> },
-      { path: 'warehouse/purchase-orders', element: <WarehousePurchaseOrders /> },
-      { path: 'warehouse/counts', element: <CountReviews /> },
-      { path: 'warehouse/transfers', element: <WarehouseTransfers /> },
+      {
+        path: 'warehouse/purchase-orders',
+        element: (
+          <PlanGate feature="purchasing">
+            <WarehousePurchaseOrders />
+          </PlanGate>
+        ),
+      },
+      {
+        path: 'warehouse/counts',
+        element: (
+          <PlanGate feature="inventory_counts">
+            <CountReviews />
+          </PlanGate>
+        ),
+      },
+      {
+        path: 'warehouse/transfers',
+        element: (
+          <PlanGate feature="transfers">
+            <WarehouseTransfers />
+          </PlanGate>
+        ),
+      },
       { path: 'warehouse/locations', element: <Locations /> },
       { path: 'warehouse/movements', element: <Movements /> },
       { path: 'warehouse/reports', element: <WarehouseReports /> },
@@ -272,6 +304,7 @@ export const router = createBrowserRouter([
       { path: 'notifications', element: <Notifications /> },
       { path: 'users-roles', element: <UsersRoles /> },
       { path: 'subscription', element: <Subscription /> },
+      { path: 'subscription/checkout', element: <SubscriptionCheckout /> },
       { path: 'settings', element: <Settings /> },
     ].map(route => ({ ...route, element: <Suspense fallback={loadingPage}>{route.element}</Suspense> })),
   },
