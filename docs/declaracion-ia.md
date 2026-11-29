@@ -131,3 +131,14 @@ autor (ver `CONTRIBUTING.md`).
 | Validación humana | |
 | Limitaciones | |
 | Responsabilidad | Frank Junior Benítez Mosquera (sincronización); Fabián Marín Montoya (revisión de seguridad y cuentas) |
+
+### Etapa 8 — `feat/restaurante`
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Comparación del restaurante del prototipo con la rama (que ya tenía la API de mesas, recetas y pedidos); copia de `orders.py` con adicionales, `test_product_options.py`, la capa de datos, el cobro al entregar y las pantallas; registro de las rutas; revisión de cada archivo en busca de credenciales, URLs e HTML inyectado; detección de PEN-32 y PEN-33; verificación en el navegador integrado; documentación. |
+| Autoría | Fabián Marín Montoya: API de mesas, recetas y pedidos, adicionales en pedidos, capa de datos y cobro al entregar. Miguel Ángel Castilla Bedoya: pantallas del restaurante. Frank Junior Benítez Mosquera: portado, verificación y documentación. |
+| Partes afectadas | `backend/routers/orders.py`, `backend/tests/test_product_options.py`, `src/app/utils/` (restaurante, pedidos, carrito, Firebase inactivo), `src/app/components/PaymentFields.tsx`, `src/app/components/restaurant/`, `src/app/pages/restaurant/`, `src/app/routes.tsx` y documentación. |
+| Validación humana | |
+| Limitaciones | |
+| Responsabilidad | Fabián Marín Montoya (backend y datos); Miguel Ángel Castilla Bedoya (pantallas); Frank Junior Benítez Mosquera (portado) |

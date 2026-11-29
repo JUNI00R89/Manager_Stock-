@@ -35,6 +35,12 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
   copias de seguridad con fotos y restauración ensayada, SUPERADMIN desde
   variables de entorno y migraciones 009 a 012 del prototipo.
 
+- Restaurante (etapa 8): mesas, toma de pedidos del mesero con
+  adicionales, tablero de cocina, lista de pedidos con cobro al entregar
+  (efectivo, tarjeta, transferencia o pago digital), carta, recetas con
+  costeo del plato y ajustes del restaurante. Firebase queda aplazado
+  (PEN-32).
+
 ### Changed
 - `commerce`, `returns` y `count_reviews` pasan a `backend/routers/` con
   imports directos (cierra PEN-23 y PEN-24).
