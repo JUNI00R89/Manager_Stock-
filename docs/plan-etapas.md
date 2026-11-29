@@ -88,6 +88,15 @@ de venta de Miguel.
 Reglas de quién sube, abre, revisa y mezcla: `CONTRIBUTING.md`, sección
 «Quién escribe, sube, abre, revisa y mezcla».
 
+## Sincronización 2 con el prototipo (29/11/2026)
+
+Rama `chore/sincronizar-prototipo-2`, sobre `main` después de Mercado Pago
+(#15): trae los PR #17 a #30 del prototipo para todo lo ya portado (etapas 0
+a 7). Abre Frank, revisa Fabián (backend, seguridad y CI). Restaurante,
+hotel y servicios reciben sus cambios en sus propias etapas; Android, el
+escritorio conectado y el despliegue del prototipo quedan por decidir
+(PEN-29).
+
 ## Sprints y requisitos
 
 Las etapas se agrupan en los sprints del repositorio oficial (R1 a R5, ver

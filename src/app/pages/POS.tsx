@@ -1,7 +1,15 @@
 import { uniqueRestaurantId } from '../utils/restaurantStorage';
 import { SavedCarts } from '../components/SavedCarts';
 import { CustomerPicker } from '../components/CustomerPicker';
-import type { Customer } from '../services/commerce';
+import { OptionPicker } from '../components/OptionPicker';
+import {
+  groupsForProduct,
+  listOptionGroups,
+  optionsLabel,
+  optionsPrice,
+  type OptionGroup,
+} from '../services/productOptions';
+import { customerCredit, type Customer, type CustomerCredit } from '../services/commerce';
 import { useEffect, useState } from 'react';
 import { Layout } from '../components/Layout';
 import { Card } from '../components/ui/card';
@@ -19,7 +27,6 @@ import {
   Banknote,
   Package,
   Smartphone,
-  Receipt,
   X,
   Check,
   Barcode,
@@ -34,6 +41,7 @@ import {
   MessageCircle,
   Mail,
   Star,
+  NotebookPen,
 } from 'lucide-react';
 import type { Product } from '../utils/types';
 import {
@@ -41,11 +49,11 @@ import {
   DIGITAL_PROVIDERS,
   type DigitalProvider,
   type CashSessionRecord,
-  type PaymentPartRecord,
   type CreateSaleInput,
 } from '../services/dataService';
 import { isDesktopMode } from '../services/desktop';
 import { useAuth } from '../context/AuthContext';
+import { canPerformAction } from '../security/permissions';
 import { useBusiness } from '../context/BusinessContext';
 import { toast } from 'sonner';
 import { imagesEnabled, productImageUrl } from '../utils/productImage';
@@ -63,17 +71,23 @@ interface CartItem {
   quantity: number;
   sku: string;
   discount: number; // percentage 0-100
+  /** Chosen menu options; the price above already includes them. */
+  options?: string[];
+  optionsLabel?: string;
+  /** Identifies the line: product plus options. Lines without options use the product id (older saved carts too). */
+  lineKey?: string;
 }
 
+const keyOf = (item: CartItem) => item.lineKey ?? item.productId;
+
 interface SplitPayment {
-  method: 'cash' | 'card' | 'digital';
+  method: 'cash' | 'card' | 'digital' | 'credit';
   amount: number;
   provider?: DigitalProvider | null;
 }
 
 const providerLabel = (id?: string | null) => DIGITAL_PROVIDERS.find(p => p.id === id)?.label ?? '';
 
-type PosMode = 'open' | 'closed';
 interface PendingPayment {
   request: CreateSaleInput;
   received: number;
@@ -102,18 +116,25 @@ export function POS() {
   const [processingPayment, setProcessingPayment] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [cart, setCart] = useState<CartItem[]>([]);
-  const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card' | 'digital' | 'split' | null>(null);
+  const [optionGroups, setOptionGroups] = useState<OptionGroup[]>([]);
+  const [picking, setPicking] = useState<{ product: Product; quantity: number } | null>(null);
+  useEffect(() => {
+    listOptionGroups()
+      .then(setOptionGroups)
+      .catch(() => setOptionGroups([]));
+  }, []);
+  const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card' | 'digital' | 'split' | 'credit' | null>(null);
   const [showReceipt, setShowReceipt] = useState(false);
   const [receiptData, setReceiptData] = useState<any>(null);
   const [cashReceived, setCashReceived] = useState('');
   const [showScanner, setShowScanner] = useState(false);
   const [customerName, setCustomerName] = useState('');
   const [customer, setCustomer] = useState<Customer | null>(null);
+  const [credit, setCredit] = useState<CustomerCredit | null>(null);
   const [globalDiscount, setGlobalDiscount] = useState(0);
   const [splitPayments, setSplitPayments] = useState<SplitPayment[]>([]);
   const [digitalProvider, setDigitalProvider] = useState<DigitalProvider | null>(null);
   const [digitalReference, setDigitalReference] = useState('');
-  const [posMode, setPosMode] = useState<PosMode>('open');
   const [openingAmount, setOpeningAmount] = useState('');
   const [showOpenTurn, setShowOpenTurn] = useState(true);
   const [showCloseTurn, setShowCloseTurn] = useState(false);
@@ -167,7 +188,6 @@ export function POS() {
       const session = await dataService.openCashSession(amount, user?.name || 'Usuario local');
       setCashSession(session);
       setShowOpenTurn(false);
-      setPosMode('open');
       toast.success('Turno de caja abierto.', { description: `Base inicial: ${money(amount)}` });
     } catch (error) {
       toastError(error, 'No se pudo abrir el turno.');
@@ -207,7 +227,6 @@ export function POS() {
       setShowOpenTurn(true);
       setOpeningAmount('');
       setClosingAmount('');
-      setPosMode('closed');
       clearCart();
     } catch (error) {
       toastError(error, 'No se pudo cerrar caja.');
@@ -230,45 +249,59 @@ export function POS() {
   });
   const showPhotos = imagesEnabled(config);
 
-  const addToCart = (product: Product, quantity = 1) => {
-    const existing = cart.find(item => item.productId === product.id);
-    if (existing) {
-      if (existing.quantity + quantity > product.stock) {
-        toast.error('Sin stock suficiente');
-        return;
-      }
-      setCart(
-        cart.map(item => (item.productId === product.id ? { ...item, quantity: item.quantity + quantity } : item)),
-      );
+  const productQuantity = (productId: string) =>
+    cart.reduce((sum, item) => sum + (item.productId === productId ? item.quantity : 0), 0);
+
+  const addToCart = (product: Product, quantity = 1, options?: string[]) => {
+    const groups = groupsForProduct(optionGroups, product.id);
+    if (!options && groups.length) {
+      setPicking({ product, quantity });
+      return;
+    }
+    const chosen = [...(options ?? [])].sort();
+    const key = chosen.length ? `${product.id}|${chosen.join(',')}` : product.id;
+    // Stock is shared by every line of the product, whatever its options.
+    if (productQuantity(product.id) + quantity > product.stock) {
+      toast.error(product.stock < 1 ? 'Producto sin stock' : 'Sin stock suficiente');
+      return;
+    }
+    if (cart.some(item => keyOf(item) === key)) {
+      setCart(cart.map(item => (keyOf(item) === key ? { ...item, quantity: item.quantity + quantity } : item)));
     } else {
-      if (product.stock < 1) {
-        toast.error('Producto sin stock');
-        return;
-      }
       setCart([
         ...cart,
-        { productId: product.id, name: product.name, price: product.price, quantity, sku: product.sku, discount: 0 },
+        {
+          productId: product.id,
+          name: product.name,
+          price: product.price + optionsPrice(groups, chosen),
+          quantity,
+          sku: product.sku,
+          discount: 0,
+          options: chosen,
+          optionsLabel: optionsLabel(groups, chosen),
+          lineKey: key,
+        },
       ]);
     }
   };
 
-  const updateQuantity = (productId: string, delta: number) => {
-    const product = products.find(p => p.id === productId);
-    const cartItem = cart.find(item => item.productId === productId);
+  const updateQuantity = (key: string, delta: number) => {
+    const cartItem = cart.find(item => keyOf(item) === key);
+    const product = products.find(p => p.id === cartItem?.productId);
     if (!product || !cartItem) return;
     const newQty = cartItem.quantity + delta;
     if (newQty < 1) {
-      removeFromCart(productId);
+      removeFromCart(key);
       return;
     }
-    if (newQty > product.stock) {
+    if (productQuantity(product.id) + delta > product.stock) {
       toast.error('Sin stock suficiente');
       return;
     }
-    setCart(cart.map(item => (item.productId === productId ? { ...item, quantity: newQty } : item)));
+    setCart(cart.map(item => (keyOf(item) === key ? { ...item, quantity: newQty } : item)));
   };
 
-  const removeFromCart = (productId: string) => setCart(cart.filter(item => item.productId !== productId));
+  const removeFromCart = (key: string) => setCart(cart.filter(item => keyOf(item) !== key));
   const clearCart = () => {
     setCart([]);
     setPaymentMethod(null);
@@ -281,11 +314,9 @@ export function POS() {
     setDigitalReference('');
   };
 
-  const setItemDiscount = (productId: string, discount: number) => {
+  const setItemDiscount = (key: string, discount: number) => {
     setCart(
-      cart.map(item =>
-        item.productId === productId ? { ...item, discount: Math.min(100, Math.max(0, discount)) } : item,
-      ),
+      cart.map(item => (keyOf(item) === key ? { ...item, discount: Math.min(100, Math.max(0, discount)) } : item)),
     );
   };
 
@@ -315,6 +346,20 @@ export function POS() {
   const splitTotal = splitPayments.reduce((sum, p) => sum + p.amount, 0);
   const splitRemaining = total - splitTotal;
 
+  const usesCredit =
+    paymentMethod === 'credit' || (paymentMethod === 'split' && splitPayments.some(sp => sp.method === 'credit'));
+  useEffect(() => {
+    setCredit(null);
+    if (!usesCredit || !customer) return;
+    let active = true;
+    customerCredit(customer.id)
+      .then(result => active && setCredit(result))
+      .catch(error => active && toastError(error, 'No fue posible consultar el cupo de fiado.'));
+    return () => {
+      active = false;
+    };
+  }, [usesCredit, customer]);
+
   const handlePayment = async () => {
     if (processingPayment) return;
     if (!pendingPayment) {
@@ -337,6 +382,10 @@ export function POS() {
         toast.error('El pago dividido no cubre el total');
         return;
       }
+      if (usesCredit && !customer) {
+        toast.error('Elige un cliente registrado para vender fiado.');
+        return;
+      }
       const digitalWithoutProvider =
         (paymentMethod === 'digital' && !digitalProvider) ||
         (paymentMethod === 'split' && splitPayments.some(sp => sp.method === 'digital' && !sp.provider));
@@ -354,6 +403,7 @@ export function POS() {
             productId: item.productId,
             quantity: item.quantity,
             discountPercent: item.discount,
+            ...(item.options?.length ? { options: item.options } : {}),
           })),
           customer: customerName || 'Cliente general',
           customerId: customer?.id,
@@ -386,8 +436,10 @@ export function POS() {
         invoiceNumber: sale.id,
         date: sale.date,
         customer: sale.customer,
-        items: sale.items.map(item => ({
+        items: sale.items.map((item, index) => ({
           productId: item.productId,
+          lineKey: `${item.productId}-${index}`,
+          optionsLabel: (item.options ?? []).map(option => option.name).join(', '),
           name: item.productName,
           sku: item.sku || '',
           price: item.price,
@@ -577,6 +629,11 @@ export function POS() {
           onSell={p => {
             addToCart(p);
           }}
+          onProductCreated={
+            canPerformAction(user, 'catalog.create')
+              ? p => setProducts(prev => [...prev.filter(x => x.id !== p.id), p])
+              : undefined
+          }
           mode="continuous"
           context="pos"
           onClose={() => setShowScanner(false)}
@@ -658,7 +715,8 @@ export function POS() {
               </div>
             ) : (
               filteredProducts.map(product => {
-                const inCart = cart.find(item => item.productId === product.id);
+                const inCartQuantity = productQuantity(product.id);
+                const inCart = inCartQuantity ? { quantity: inCartQuantity } : undefined;
                 const outOfStock = product.stock < 1;
                 const photoUrl = productImageUrl(product.image, showPhotos);
                 return (
@@ -703,14 +761,17 @@ export function POS() {
                         >
                           <Star size={18} fill={favorites.includes(product.id) ? 'currentColor' : 'none'} />
                         </button>
-                        <h3 className="text-sm font-semibold text-foreground line-clamp-2 leading-tight">
+                        <h3 className="min-w-0 flex-1 self-center text-center text-sm font-semibold text-foreground line-clamp-2 leading-tight">
                           {product.name}
                         </h3>
-                        {inCart && (
-                          <span className="ml-1 w-5 h-5 bg-primary text-white text-[10px] rounded-full flex items-center justify-center font-bold flex-shrink-0">
-                            {inCart.quantity}
-                          </span>
-                        )}
+                        {/* Same width as the star button so the name stays centered with or without the counter. */}
+                        <span className="min-w-11 min-h-11 flex flex-shrink-0 items-center justify-center">
+                          {inCart && (
+                            <span className="w-5 h-5 bg-primary text-white text-[10px] rounded-full flex items-center justify-center font-bold">
+                              {inCart.quantity}
+                            </span>
+                          )}
+                        </span>
                       </div>
                       <p className="text-xs text-muted-foreground">SKU: {product.sku}</p>
                       <div className="flex items-end justify-between">
@@ -797,14 +858,17 @@ export function POS() {
                 </div>
               ) : (
                 cart.map(item => (
-                  <div key={item.productId} className="group rounded-xl border border-border bg-card p-3 shadow-sm">
+                  <div key={keyOf(item)} className="group rounded-xl border border-border bg-card p-3 shadow-sm">
                     <div className="flex justify-between items-start gap-2 mb-2.5">
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-semibold text-foreground truncate leading-tight">{item.name}</p>
+                        {item.optionsLabel && (
+                          <p className="text-[11px] font-medium text-primary leading-tight">{item.optionsLabel}</p>
+                        )}
                         <p className="text-[10px] text-muted-foreground mt-0.5">{item.sku}</p>
                       </div>
                       <button
-                        onClick={() => removeFromCart(item.productId)}
+                        onClick={() => removeFromCart(keyOf(item))}
                         className="shrink-0 rounded-full p-1 text-muted-foreground hover:bg-transparent"
                       >
                         <X size={14} />
@@ -813,21 +877,21 @@ export function POS() {
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
                         <button
-                          onClick={() => updateQuantity(item.productId, -1)}
+                          onClick={() => updateQuantity(keyOf(item), -1)}
                           className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-background text-foreground transition-colors hover:bg-orange-50 hover:text-orange-600 dark:hover:bg-orange-950/30"
                         >
                           <Minus size={14} />
                         </button>
                         <span className="w-8 text-center text-sm font-bold text-foreground">{item.quantity}</span>
                         <button
-                          onClick={() => updateQuantity(item.productId, 1)}
+                          onClick={() => updateQuantity(keyOf(item), 1)}
                           className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-background text-foreground transition-colors hover:bg-orange-50 hover:text-orange-600 dark:hover:bg-orange-950/30"
                         >
                           <Plus size={14} />
                         </button>
                       </div>
                       <div className="flex items-center gap-2">
-                        {editingDiscount === item.productId ? (
+                        {editingDiscount === keyOf(item) ? (
                           <div className="flex items-center gap-1">
                             <Input
                               type="number"
@@ -835,7 +899,7 @@ export function POS() {
                               onChange={e => setDiscountInput(e.target.value)}
                               onKeyDown={e => {
                                 if (e.key === 'Enter') {
-                                  setItemDiscount(item.productId, parseFloat(discountInput) || 0);
+                                  setItemDiscount(keyOf(item), parseFloat(discountInput) || 0);
                                   setEditingDiscount(null);
                                 }
                                 if (e.key === 'Escape') setEditingDiscount(null);
@@ -851,7 +915,7 @@ export function POS() {
                         ) : (
                           <button
                             onClick={() => {
-                              setEditingDiscount(item.productId);
+                              setEditingDiscount(keyOf(item));
                               setDiscountInput(String(item.discount));
                             }}
                             className="text-[10px] px-2 py-1 rounded-md bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 font-medium transition-colors hover:bg-amber-200"
@@ -946,6 +1010,7 @@ export function POS() {
                     { id: 'card', icon: CreditCard, label: 'Tarjeta', color: 'bg-blue-600 hover:bg-blue-700' },
                     { id: 'digital', icon: Smartphone, label: 'Digital', color: 'bg-purple-600 hover:bg-purple-700' },
                     { id: 'split', icon: Split, label: 'Dividido', color: 'bg-orange-600 hover:bg-orange-700' },
+                    { id: 'credit', icon: NotebookPen, label: 'Fiado', color: 'bg-rose-600 hover:bg-rose-700' },
                   ] as const
                 ).map(({ id, icon: Icon, label, color }) => (
                   <Button
@@ -1027,6 +1092,32 @@ export function POS() {
                 </div>
               )}
 
+              {usesCredit && (
+                <div
+                  className="rounded-lg bg-rose-50 p-3 text-xs text-rose-900 dark:bg-rose-950/30 dark:text-rose-200"
+                  aria-live="polite"
+                >
+                  {!customer ? (
+                    'Elige arriba un cliente registrado para fiar.'
+                  ) : !credit ? (
+                    'Consultando cupo…'
+                  ) : credit.creditLimit <= 0 ? (
+                    `${customer.name} no tiene cupo de fiado. Asígnalo en Clientes.`
+                  ) : (
+                    <>
+                      Debe {money(credit.balance)} · Disponible <strong>{money(credit.available)}</strong> de{' '}
+                      {money(credit.creditLimit)}
+                      {(paymentMethod === 'credit'
+                        ? total
+                        : splitPayments.filter(sp => sp.method === 'credit').reduce((a, sp) => a + sp.amount, 0)) >
+                        credit.available + 0.005 && (
+                        <p className="mt-1 font-semibold">El cupo no alcanza para esta venta.</p>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+
               {paymentMethod === 'split' && (
                 <div className="space-y-2 bg-accent/50 rounded-lg p-3">
                   <div className="flex justify-between text-xs text-muted-foreground">
@@ -1038,7 +1129,13 @@ export function POS() {
                   {splitPayments.map((sp, i) => (
                     <div key={i} className="flex items-center gap-2 text-xs">
                       <span className="capitalize text-foreground w-16">
-                        {sp.method === 'cash' ? 'Efectivo' : sp.method === 'card' ? 'Tarjeta' : 'Digital'}
+                        {sp.method === 'cash'
+                          ? 'Efectivo'
+                          : sp.method === 'card'
+                            ? 'Tarjeta'
+                            : sp.method === 'credit'
+                              ? 'Fiado'
+                              : 'Digital'}
                       </span>
                       <span className="font-semibold text-foreground">{money(sp.amount)}</span>
                       {sp.method === 'digital' && (
@@ -1074,13 +1171,13 @@ export function POS() {
                   ))}
                   {splitRemaining > 0.01 && (
                     <div className="flex gap-1">
-                      {(['cash', 'card', 'digital'] as const).map(m => (
+                      {(['cash', 'card', 'digital', 'credit'] as const).map(m => (
                         <button
                           key={m}
                           onClick={() => setSplitPayments([...splitPayments, { method: m, amount: splitRemaining }])}
                           className="flex-1 text-[10px] py-1 rounded bg-orange-100 dark:bg-orange-950/30 text-orange-700 dark:text-orange-400 hover:bg-orange-200 font-medium"
                         >
-                          + {m === 'cash' ? 'Efect.' : m === 'card' ? 'Tarj.' : 'Dig.'}
+                          + {m === 'cash' ? 'Efect.' : m === 'card' ? 'Tarj.' : m === 'credit' ? 'Fiado' : 'Dig.'}
                         </button>
                       ))}
                     </div>
@@ -1118,6 +1215,12 @@ export function POS() {
           </Button>
         </DialogContent>
       </Dialog>
+      <OptionPicker
+        product={picking?.product ?? null}
+        groups={picking ? groupsForProduct(optionGroups, picking.product.id) : []}
+        onConfirm={selected => picking && addToCart(picking.product, picking.quantity, selected)}
+        onClose={() => setPicking(null)}
+      />
       <Dialog open={showReceipt} onOpenChange={setShowReceipt}>
         <DialogContent className="max-w-sm max-h-[90vh] overflow-y-auto">
           <DialogHeader>
@@ -1148,9 +1251,12 @@ export function POS() {
 
                 <div className="space-y-1.5 mb-3">
                   {receiptData.items.map((item: CartItem) => (
-                    <div key={item.productId}>
+                    <div key={keyOf(item)}>
                       <div className="flex justify-between text-xs">
-                        <span className="text-gray-900 truncate mr-2">{item.name}</span>
+                        <span className="text-gray-900 truncate mr-2">
+                          {item.name}
+                          {item.optionsLabel ? ` (${item.optionsLabel})` : ''}
+                        </span>
                         <span className="text-gray-900 flex-shrink-0">{money(itemSubtotal(item))}</span>
                       </div>
                       <p className="text-[10px] text-gray-500">
@@ -1205,9 +1311,11 @@ export function POS() {
                             ? `Billetera digital${receiptData.splitPayments?.[0]?.provider ? ` · ${providerLabel(receiptData.splitPayments[0].provider)}` : ''}`
                             : receiptData.paymentMethod === 'transfer'
                               ? 'Transferencia'
-                              : receiptData.paymentMethod === 'split'
-                                ? 'Pago dividido'
-                                : receiptData.paymentMethod}
+                              : receiptData.paymentMethod === 'credit'
+                                ? 'Fiado'
+                                : receiptData.paymentMethod === 'split'
+                                  ? 'Pago dividido'
+                                  : receiptData.paymentMethod}
                       </span>
                     </div>
                   )}
@@ -1229,7 +1337,7 @@ export function POS() {
                 <Button
                   variant="outline"
                   onClick={() => {
-                    const msg = `*${config?.name || 'Manager Stock'}*\nComprobante interno: ${receiptData.invoiceNumber}\nFecha: ${new Date(receiptData.date).toLocaleString('es-CO')}\n\n${receiptData.items.map((i: CartItem) => `${i.quantity}x ${i.name} - ${money(itemSubtotal(i))}`).join('\n')}\n\nSubtotal: ${money(receiptData.subtotal)}\nIVA: ${money(receiptData.tax)}\n*Total: ${money(receiptData.total)}*\nMétodo: ${receiptData.paymentMethod === 'cash' ? 'Efectivo' : receiptData.paymentMethod === 'card' ? 'Tarjeta' : receiptData.paymentMethod === 'digital' ? 'Billetera digital' : receiptData.paymentMethod === 'transfer' ? 'Transferencia' : receiptData.paymentMethod === 'split' ? 'Pago dividido' : receiptData.paymentMethod}`;
+                    const msg = `*${config?.name || 'Manager Stock'}*\nComprobante interno: ${receiptData.invoiceNumber}\nFecha: ${new Date(receiptData.date).toLocaleString('es-CO')}\n\n${receiptData.items.map((i: CartItem) => `${i.quantity}x ${i.name} - ${money(itemSubtotal(i))}`).join('\n')}\n\nSubtotal: ${money(receiptData.subtotal)}\nIVA: ${money(receiptData.tax)}\n*Total: ${money(receiptData.total)}*\nMétodo: ${receiptData.paymentMethod === 'cash' ? 'Efectivo' : receiptData.paymentMethod === 'card' ? 'Tarjeta' : receiptData.paymentMethod === 'digital' ? 'Billetera digital' : receiptData.paymentMethod === 'transfer' ? 'Transferencia' : receiptData.paymentMethod === 'credit' ? 'Fiado' : receiptData.paymentMethod === 'split' ? 'Pago dividido' : receiptData.paymentMethod}`;
                     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
                   }}
                   className="border-green-200 text-green-700 dark:border-green-800 dark:text-green-400 text-xs"

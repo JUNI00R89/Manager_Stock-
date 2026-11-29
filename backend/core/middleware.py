@@ -28,7 +28,7 @@ from backend.core.plans import effective_plan_id, subscription_denial
 
 # El webhook de Mercado Pago es público pero exige firma HMAC (ver routers/subscriptions.py).
 PUBLIC_PATHS = {"/api/health", "/api/auth/login", "/api/auth/register", "/api/subscription/plans", "/api/webhooks/mercadopago"}
-SESSION_PATHS = {"/api/auth/me", "/api/auth/logout"}
+SESSION_PATHS = {"/api/auth/me", "/api/auth/logout", "/api/auth/logout-all", "/api/auth/me/preferences", "/api/auth/me/password"}
 # Cualquier usuario del negocio puede saber qué plan rige (para mostrar u ocultar módulos).
 PLAN_INFO_PATH = "/api/subscription/features"
 SUSPENSION_ALLOWED_PATHS = SESSION_PATHS | {"/api/suspension/status", "/api/support/messages", "/api/support/case"}
@@ -52,6 +52,7 @@ ROUTE_PERMISSIONS: tuple[tuple[str, str, str], ...] = (
     ("/api/products/import/template", "catalog.view", "catalog.view"),
     ("/api/products/import*", "catalog.create", "catalog.create"),
     ("/api/products/*", "catalog.view", "catalog.edit"),
+    ("/api/product-options*", "catalog.view", "catalog.edit"),
     ("/api/suppliers", "suppliers.view", "suppliers.manage"),
     ("/api/suppliers/*", "suppliers.view", "suppliers.manage"),
     ("/api/recipes", "catalog.view", "catalog.edit"),
@@ -113,7 +114,7 @@ def required_permission_for_request(path: str, method: str) -> str | None:
 
 # --- Módulos del negocio ----------------------------------------------------
 def _module_for_request(path: str, method: str) -> str | None:
-    if path.startswith("/api/products") or path.startswith("/api/product-categories") or path.startswith("/api/recipes"):
+    if path.startswith(("/api/products", "/api/product-categories", "/api/recipes", "/api/product-options")):
         return "catalog_read" if method == "GET" else "catalog_write"
     if path.startswith("/api/hotel/"):
         return "hotel"
@@ -168,7 +169,7 @@ def _cashier_allowed(path: str, method: str) -> bool:
         return method in {"GET", "POST", "PUT"}
     if path in SESSION_PATHS or (path == PLAN_INFO_PATH and method == "GET"):
         return True
-    if path in {"/api/products", "/api/business/config", "/api/tables", "/api/dashboard"}:
+    if path in {"/api/products", "/api/business/config", "/api/tables", "/api/dashboard", "/api/product-options"}:
         return method == "GET"
     if path == "/api/sales":
         return method in {"GET", "POST"}

@@ -1,15 +1,26 @@
-import { ReactNode, createContext, useContext, useState, useEffect, useLayoutEffect, useRef } from 'react';
+import {
+  ReactNode,
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type Context,
+} from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../context/AuthContext';
 import { useBusiness, DEFAULT_BUSINESS_THEMES, applyTheme } from '../context/BusinessContext';
 import { useTheme } from '../context/ThemeContext';
+import { flushSync } from 'react-dom';
+import { switchThemeWithWave } from '../utils/themeWave';
 import {
   LayoutDashboard,
   Package,
   ShoppingCart,
-  CreditCard,
   LogOut,
   Bell,
+  UserRound,
   Database,
   Barcode,
   Truck,
@@ -30,7 +41,6 @@ import {
   Building2,
   MoreHorizontal,
   Warehouse,
-  Building,
   TrendingUp,
   FileBarChart,
   Scissors,
@@ -44,15 +54,14 @@ import {
   ArrowLeftRight,
   Boxes,
   Lock,
+  SlidersHorizontal,
 } from 'lucide-react';
-import { Button } from './ui/button';
-import { Badge } from './ui/badge';
+import { NavCustomizeDialog, ALWAYS_VISIBLE_NAV } from './NavCustomizeDialog';
 
 import { dataService } from '../services/dataService';
 import { isDesktopMode } from '../services/desktop';
 import { motion, AnimatePresence } from 'motion/react';
-import { canAccessPath, roleLabel } from '../security/permissions';
-import { toast } from 'sonner';
+import { canAccessPath } from '../security/permissions';
 import { toastError } from '../utils/notifications';
 import { PlanStatusBanner, usePlanFeatures } from './PlanGate';
 import { featureForPath } from '../utils/plans';
@@ -68,7 +77,11 @@ let lastBottomIndicatorIndex: number | null = null;
 // Las páginas montan su propio <Layout>; dentro del shell este contexto hace que
 // ese Layout sea transparente (solo devuelve el contenido), así la sidebar y el
 // header se montan una única vez en toda la sesión.
-const ChromeContext = createContext(false);
+// Kept on globalThis so it stays one object if this module is loaded twice (Vite can serve the same
+// file under two URLs on Windows) or re-run by hot reload; two copies made pages draw the frame again
+// inside the frame.
+const chromeContextStore = globalThis as typeof globalThis & { __managerStockChromeContext?: Context<boolean> };
+const ChromeContext = (chromeContextStore.__managerStockChromeContext ??= createContext(false));
 
 interface LayoutProps {
   children: ReactNode;
@@ -227,10 +240,17 @@ function LayoutShell({ children }: LayoutProps) {
    * pesados y poco legibles; ahora el cambio es uniforme en toda la interfaz.
    * El guardado en el servidor va por detrás para no bloquear el cambio visual.
    */
-  const handleThemeToggle = () => {
+  const handleThemeToggle = (event?: React.MouseEvent<HTMLElement>) => {
     const nextMode: 'light' | 'dark' = isDark ? 'light' : 'dark';
-    applyTheme(themeFor(nextMode));
-    setTheme(nextMode);
+    const rect = event?.currentTarget.getBoundingClientRect();
+    // The new theme spreads like a wave from the button that was pressed.
+    switchThemeWithWave(rect ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : null, () =>
+      // Synchronous so the browser snapshots the new theme already painted.
+      flushSync(() => {
+        applyTheme(themeFor(nextMode));
+        setTheme(nextMode, false);
+      }),
+    );
     void persistTheme(nextMode);
   };
 
@@ -315,7 +335,7 @@ function LayoutShell({ children }: LayoutProps) {
     return items;
   };
 
-  const navItems = getNavItems().filter(item => {
+  const allowedNavItems = getNavItems().filter(item => {
     const hasRoutePermission = canAccessPath(
       item.path,
       user?.role,
@@ -328,6 +348,10 @@ function LayoutShell({ children }: LayoutProps) {
       Boolean(user.permissions?.some(permission => ['catalog.view', 'sales.view'].includes(permission)));
     return hasRoutePermission && hasAlertSourcePermission;
   });
+  const hiddenNav = new Set(user?.hiddenNav ?? []);
+  const visibleByChoice = (path: string) => ALWAYS_VISIBLE_NAV.has(path) || !hiddenNav.has(path);
+  const navItems = allowedNavItems.filter(item => visibleByChoice(item.path));
+  const [customizingNav, setCustomizingNav] = useState(false);
 
   const getMobileBottomItems = (): NavItem[] => {
     const always = [{ path: '/dashboard', icon: LayoutDashboard, label: 'Inicio', group: 'general' }];
@@ -383,6 +407,7 @@ function LayoutShell({ children }: LayoutProps) {
 
   const mobileBottomItems = getMobileBottomItems().filter(item => {
     if (item.path === '__more__') return true;
+    if (!visibleByChoice(item.path)) return false;
     const hasRoutePermission = canAccessPath(
       item.path,
       user?.role,
@@ -636,6 +661,14 @@ function LayoutShell({ children }: LayoutProps) {
         {/* User + logout */}
         <div className="mt-2 border-t border-sidebar-border px-3 pt-2 pb-2">
           <button
+            onClick={() => setCustomizingNav(true)}
+            className={`w-full flex items-center gap-3 py-2 rounded-xl text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent transition-all duration-200 ${collapsed ? 'min-h-[40px] justify-center px-0' : 'min-h-[44px] px-3'}`}
+            title="Personalizar menú"
+          >
+            <SlidersHorizontal size={22} />
+            {!collapsed && <span>Personalizar menú</span>}
+          </button>
+          <button
             onClick={handleLogout}
             className={`w-full flex items-center gap-3 py-2 rounded-xl text-sidebar-foreground/60 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-all duration-200 ${collapsed ? 'min-h-[40px] justify-center px-0' : 'min-h-[44px] px-3'}`}
             title="Cerrar sesión"
@@ -650,6 +683,12 @@ function LayoutShell({ children }: LayoutProps) {
 
   return (
     <div className="app-shell flex h-screen overflow-hidden">
+      <NavCustomizeDialog
+        open={customizingNav}
+        onClose={() => setCustomizingNav(false)}
+        items={allowedNavItems}
+        groupLabels={groupLabels}
+      />
       {/* ── Desktop sidebar ── */}
       <aside
         className={`app-sidebar hidden lg:flex flex-col overflow-hidden rounded-2xl transition-all duration-300 flex-shrink-0 m-4 ${sidebarCollapsed ? 'w-16 app-sidebar-collapsed' : 'w-64'}`}
@@ -791,6 +830,15 @@ function LayoutShell({ children }: LayoutProps) {
               )}
             </button>
           )}
+
+          <button
+            onClick={() => navigate('/account')}
+            className="p-2 rounded-full hover:bg-accent text-muted-foreground transition-colors"
+            title="Mi cuenta"
+            aria-label="Mi cuenta"
+          >
+            <UserRound size={18} />
+          </button>
         </header>
 
         {/* Content: cada pantalla se monta al navegar y sus tarjetas/bloques entran animados */}

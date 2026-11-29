@@ -27,6 +27,27 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 - Prueba gratis en Render (`render.yaml`) con guía paso a paso y pagos de prueba
   (`docs/operations/prueba-gratis.md`); SUPERADMIN inicial desde variables de entorno.
 
+- Sincronización 2 con el prototipo: fiado (ventas a crédito por cliente con
+  cupo y abonos en caja), adicionales por producto, menú lateral
+  personalizable por usuario, página «Mi cuenta» (cambiar contraseña y cerrar
+  las demás sesiones), restablecer la contraseña de empleados, ficha rápida
+  para crear el producto escaneado, estilo editorial y modo claro renovado,
+  copias de seguridad con fotos y restauración ensayada, SUPERADMIN desde
+  variables de entorno y migraciones 009 a 012 del prototipo.
+
+### Changed
+- `commerce`, `returns` y `count_reviews` pasan a `backend/routers/` con
+  imports directos (cierra PEN-23 y PEN-24).
+- TypeScript estricto (`strict` y `noUnusedLocals`).
+
+### Fixed
+- Los 401/403 llegan al navegador con cabeceras CORS (antes se veían como
+  «Failed to fetch»).
+- El resumen de bodega ya no responde error 500.
+
+### Security
+- react-router 7.18.7 corrige sus vulnerabilidades altas (PEN-09 parcial).
+
 ### Removed
 - Plan Gratis. Un negocio sin plan vigente queda en solo lectura; el plan
   Emprendedor incluye 1 mes de prueba gratis (una vez por negocio y por pagador).
