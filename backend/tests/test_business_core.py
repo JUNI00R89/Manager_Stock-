@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT))
 from fastapi.testclient import TestClient  # noqa: E402
 from backend.core import rate_limit  # noqa: E402
 from backend.main import app, connection  # noqa: E402
+from backend.tests.plan_support import activate_all_plans  # noqa: E402
 
 PASSWORD = "PruebaSegura123!"
 RETAIL_CONFIG = {
@@ -53,12 +54,29 @@ def check_business_config(client: TestClient, owner: dict) -> None:
     assert any(row["entityType"] == "business_config" and row["action"] == "update" for row in audit)
 
 
+def check_no_plan_is_read_only(client: TestClient, owner: dict) -> None:
+    """Sin plan gratis: un negocio nuevo puede configurarse y consultar, pero no operar."""
+    assert client.get("/api/subscription", headers=owner).json()["plan"]["id"] == "none"
+    assert client.get("/api/business/config", headers=owner).status_code == 200
+    blocked = client.post("/api/products", headers=owner, json={"name": "X", "sku": "X1", "category": "Otros", "price": 1, "cost": 0, "stock": 0, "minStock": 0})
+    assert blocked.status_code == 402 and blocked.json()["code"] == "SUBSCRIPTION_REQUIRED", blocked.text
+    staff = client.post("/api/users", headers=owner, json={"name": "Caja", "email": "caja-np@test.local", "password": PASSWORD, "role": "cashier"})
+    assert staff.status_code == 402, staff.text
+
+
 def check_plan_user_limit(client: TestClient, owner: dict) -> None:
-    staff = {"name": "Cajera Uno", "email": "cajera@test.local", "password": PASSWORD, "role": "cashier"}
-    blocked = client.post("/api/users", headers=owner, json=staff)
+    # Emprendedor: 3 usuarios en total (propietario + 2).
+    with connection() as conn:
+        conn.execute("UPDATE business_subscriptions SET plan_id='entrepreneur'")
+    for i in (1, 2):
+        made = client.post("/api/users", headers=owner, json={"name": f"Cajera {i}", "email": f"cajera{i}@test.local", "password": PASSWORD, "role": "cashier"})
+        assert made.status_code == 201, made.text
+    blocked = client.post("/api/users", headers=owner, json={"name": "Cajera Uno", "email": "cajera@test.local", "password": PASSWORD, "role": "cashier"})
     assert blocked.status_code == 409 and "plan" in blocked.json()["detail"].lower(), blocked.text
-    # El rechazo deshace toda la transacción: la fila de suscripción se crea al consultarla.
-    assert client.get("/api/subscription", headers=owner).json()["plan"]["id"] == "free"
+    # Roles personalizados y bitácora: solo desde planes superiores (402, no 403).
+    locked = client.get("/api/custom-roles", headers=owner)
+    assert locked.status_code == 402 and locked.json()["requiredPlan"] == "business", locked.text
+    assert client.get("/api/audit", headers=owner).json()["requiredPlan"] == "enterprise"
     with connection() as conn:
         conn.execute("UPDATE business_subscriptions SET plan_id='enterprise'")
 
@@ -120,6 +138,8 @@ def run() -> None:
         registered = client.post("/api/auth/register", json={"name": "Dueña Tienda", "email": "duena@test.local", "password": PASSWORD})
         assert registered.status_code == 201, registered.text
         owner = bearer(registered.json()["access_token"])
+        check_no_plan_is_read_only(client, owner)
+        activate_all_plans("enterprise")
         check_business_config(client, owner)
         check_plan_user_limit(client, owner)
         check_roles_and_users(client, owner)

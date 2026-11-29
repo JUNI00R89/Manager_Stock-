@@ -42,6 +42,23 @@ Opción 3, conservando el arranque de ADR-003 para el esquema base:
    sincronización, aunque varias tablas se usen en etapas posteriores, para
    que el esquema del repositorio oficial sea idéntico al del prototipo.
 
+6. **Numeración (actualizada el 29/11/2026).** Las migraciones que vienen del
+   prototipo conservan su número; las que se crean solo en el repositorio
+   oficial toman el siguiente número libre **después de las del prototipo**.
+   Así el esquema del oficial y el del prototipo coinciden migración por
+   migración. Asignación actual:
+
+   | Número | Migración | Origen |
+   |---|---|---|
+   | 001–008 | Clientes, devoluciones, citas, horarios, conteos, idempotencia, pagos digitales | Prototipo (ya en el oficial) |
+   | 009–012 | Fiado, menú por usuario, adicionales, tabla `users` antigua | Prototipo (se portan en la Sincronización 2) |
+   | 013–014 | Suscripciones con Mercado Pago y pasarela propia | Oficial (`feat/suscripciones-mercadopago`) |
+   | 015 | Solicitudes de plantillas a medida | Oficial (`feat/solicitud-plantilla-a-medida`, de Fabián) |
+
+   Si el prototipo agrega una migración nueva, se acuerda su número antes de
+   portarla. Renumerar una migración ya aplicada obliga a recrear esa base,
+   porque el registro usa el nombre del archivo.
+
 ## Consecuencias
 
 **Beneficios**

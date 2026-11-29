@@ -1,0 +1,26 @@
+# Render Blueprint: despliegue de PRUEBA gratis (https://<nombre>.onrender.com).
+# Plan free: se duerme tras 15 min sin visitas y la base de datos se borra al
+# dormir, reiniciar o volver a desplegar. Sirve para probar, no para clientes reales.
+# Guía: docs/operations/prueba-gratis.md
+services:
+  - type: web
+    name: manager-stock
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: MANAGER_STOCK_AUTO_BACKUP
+        value: "0"
+      # Se piden al crear el Blueprint (no quedan en el repositorio).
+      - key: MANAGER_STOCK_SUPERADMIN_EMAIL
+        sync: false
+      - key: MANAGER_STOCK_SUPERADMIN_PASSWORD
+        sync: false
+      - key: MERCADOPAGO_PUBLIC_KEY
+        sync: false
+      - key: MERCADOPAGO_ACCESS_TOKEN
+        sync: false
+      - key: MERCADOPAGO_WEBHOOK_SECRET
+        sync: false

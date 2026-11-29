@@ -12,6 +12,7 @@ os.environ['MANAGER_STOCK_DB'] = str(Path(TEMP.name) / 'test.db')
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from fastapi.testclient import TestClient
 from backend.main import app, connection
+from backend.tests.plan_support import activate_all_plans  # noqa: E402
 from backend.migrations import migrate
 
 
@@ -19,6 +20,7 @@ def run():
     with TestClient(app) as c:
         def owner(name):
             r = c.post('/api/auth/register', json={'name': name, 'email': name + '@test.local', 'password': 'TestPassword123!'})
+            activate_all_plans()
             r.raise_for_status()
             h = {'Authorization': 'Bearer ' + r.json()['access_token']}
             c.put('/api/business/config', headers=h, json={'type': 'retail', 'name': name, 'currency': 'COP', 'taxRate': .19, 'features': {'inventory': True, 'pos': True}}).raise_for_status()
@@ -28,7 +30,7 @@ def run():
         customer = c.post('/api/customers', headers=h, json=payload).json()
         assert c.post('/api/customers', headers=h, json=payload).status_code == 409
         foreign = c.post('/api/customers', headers=other, json=payload).json()
-        assert c.get('/api/customers?search=Ana', headers=h).json() == [customer]
+        assert c.get('/api/customers?search=Ana', headers=h).json() == [{**customer, 'creditBalance': 0}]
         assert c.get('/api/customers?search=%25', headers=h).json() == []
         assert c.put('/api/customers/' + customer['id'], headers=other, json=customer).status_code == 404
         updated = c.put('/api/customers/' + customer['id'], headers=h, json={**customer, 'phone': '123'}).json()

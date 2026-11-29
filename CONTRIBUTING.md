@@ -110,6 +110,24 @@ y mezclaba todo desde su cuenta; ver PEN-08).
 - El responsable del módulo completa "Validación humana" en
   `docs/declaracion-ia.md`.
 
+### Quién escribe, sube, abre, revisa y mezcla
+
+Regla de oro: **nadie aprueba su propio código**.
+
+| Acción | Quién | Motivo |
+|---|---|---|
+| Escribe el código (autor del commit) | Quien lo hizo realmente | Contribución individual verificable (guía §15, verificación 17) |
+| Sube la rama (push) | Frank para lo que se porta del prototipo desde su equipo; cada integrante para sus ramas propias | Quien tiene el trabajo en su equipo |
+| Abre el PR | El responsable del módulo según el plan de etapas | Responde por esa parte en la sustentación |
+| Revisa y aprueba | Según el rol, y siempre alguien que no sea autor de esa parte: **Fabián** revisa backend, seguridad, pruebas y CI; **Miguel**, frontend e interfaz; **Frank**, arquitectura, datos y decisiones de producto | Roles de la guía: calidad, frontend y líder técnico |
+| Mezcla | Quien abrió el PR, con la aprobación y el CI en verde | — |
+
+- Si un PR trae commits de varios integrantes, cada parte la aprueba alguien
+  que no la escribió (GitHub admite varias aprobaciones en un PR).
+- Si el responsable no puede abrir su PR, lo abre Frank y la descripción lo
+  dice: «abierto por Frank en nombre de …».
+- Quién abre y quién revisa cada etapa está en `docs/plan-etapas.md`.
+
 ## Definición de listo
 
 - Criterios de aceptación cumplidos.

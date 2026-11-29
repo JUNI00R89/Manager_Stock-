@@ -2,7 +2,7 @@
 <!-- Qué cambia y por qué. -->
 
 ## Requisito relacionado
-<!-- RF, RNF, HU, incidencia o tarea. Ej.: RF-03, HU-07, #12. Etapa del plan si aplica. -->
+<!-- RF / RNF / épica de docs/backlog.md (ej.: RF-07, EP-06), sprint (ej.: R2), etapa del plan e issue (ej.: Closes #12). -->
 
 ## Tipo de cambio
 - [ ] Funcional (`feat`)

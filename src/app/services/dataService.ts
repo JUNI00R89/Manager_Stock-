@@ -1,9 +1,11 @@
 import type { Product, Supplier } from '../utils/types';
 import { desktop, isDesktopMode } from './desktop';
+import { notifyPlanChanged } from './planEvents';
 
 export type SaleStatus = 'completed' | 'pending' | 'cancelled';
-export type PaymentMethod = 'cash' | 'card' | 'digital' | 'split' | 'transfer';
-export type PaymentPartMethod = 'cash' | 'card' | 'digital' | 'transfer';
+export type PaymentMethod = 'cash' | 'card' | 'digital' | 'split' | 'transfer' | 'credit';
+/** 'credit' is fiado: charged to a registered customer's balance, never cash in the drawer. */
+export type PaymentPartMethod = 'cash' | 'card' | 'digital' | 'transfer' | 'credit';
 /** Result of reading a product spreadsheet; `row` is the spreadsheet row number (header = 1). */
 export type ImportReport = {
   toCreate: { row: number; sku: string; name: string; category: string }[];
@@ -45,6 +47,16 @@ export interface SaleItemInput {
   productId: string;
   quantity: number;
   discountPercent?: number;
+  /** Chosen menu options (ids); the server prices and validates them. */
+  options?: string[];
+}
+
+/** A chosen option as stored with an order or sale line (snapshot of its name and price at that moment). */
+export interface LineOption {
+  id: string;
+  group: string;
+  name: string;
+  priceDelta: number;
 }
 
 export interface SaleItemRecord {
@@ -57,6 +69,7 @@ export interface SaleItemRecord {
   unitCost?: number;
   discountPercent: number;
   subtotal: number;
+  options?: LineOption[];
 }
 
 export interface SaleRecord {
@@ -140,6 +153,7 @@ export interface OrderItemRecord {
   quantity: number;
   unitPrice: number;
   notes?: string;
+  options?: LineOption[];
 }
 
 export interface OrderRecord {
@@ -167,7 +181,7 @@ export interface CreateOrderInput {
   phone?: string;
   address?: string;
   notes?: string;
-  items: { productId: string; quantity: number; notes?: string }[];
+  items: { productId: string; quantity: number; notes?: string; options?: string[] }[];
   tableId?: string | null;
   tableNumber?: number | null;
   waiter?: string;
@@ -446,30 +460,6 @@ export interface ReceivePurchaseOrderInput {
   }>;
 }
 
-export interface PhysicalCountRecord {
-  id: string;
-  status: 'open' | 'closed' | 'cancelled';
-  notes: string;
-  createdBy: string | null;
-  createdByName: string;
-  createdAt: string;
-  closedAt: string | null;
-  items: Array<{
-    id: number;
-    productId: string;
-    productName: string;
-    sku: string;
-    productUnit: string;
-    systemQuantity: number;
-    countedQuantity: number;
-    difference: number;
-    adjustmentMovementId: number | null;
-  }>;
-  differenceCount: number;
-  totalDifference: number;
-  operationId?: string;
-}
-
 export interface TransferRecord {
   id: string;
   status: 'draft' | 'pending' | 'in_transit' | 'received' | 'cancelled';
@@ -716,12 +706,17 @@ const INITIAL_PRODUCTS: Product[] = [
   },
 ];
 
-class ApiError extends Error {
+export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  /** Código de la API, p. ej. SUBSCRIPTION_REQUIRED o PLAN_FEATURE_LOCKED (402). */
+  code?: string;
+  requiredPlan?: string;
+  constructor(status: number, message: string, code?: string, requiredPlan?: string) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.code = code;
+    this.requiredPlan = requiredPlan;
   }
 }
 
@@ -796,7 +791,13 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     if (window.location.pathname !== '/login' && window.location.pathname !== '/register')
       window.location.assign('/login');
   }
-  if (!response.ok) throw new ApiError(response.status, extractApiErrorMessage(body, response.status, rawBody));
+  if (!response.ok) {
+    const code = body && typeof body === 'object' && typeof body.code === 'string' ? body.code : undefined;
+    const requiredPlan =
+      body && typeof body === 'object' && typeof body.requiredPlan === 'string' ? body.requiredPlan : undefined;
+    if (response.status === 402) notifyPlanChanged();
+    throw new ApiError(response.status, extractApiErrorMessage(body, response.status, rawBody), code, requiredPlan);
+  }
   return body as T;
 }
 
@@ -815,6 +816,8 @@ export interface AuthUser {
   customRoleName?: string | null;
   permissions?: string[];
   subscription: 'basic' | 'premium';
+  /** Sidebar paths this user chose to hide (visual only). */
+  hiddenNav?: string[];
 }
 
 export interface AuthResponse {
@@ -833,12 +836,37 @@ export const authService = {
     return api<AuthResponse>('/auth/register', { method: 'POST', body: JSON.stringify({ name, email, password }) });
   },
   me() {
-    if (isDesktopMode()) return desktop.auth.me();
+    if (isDesktopMode())
+      return desktop.auth.me().then(u => {
+        try {
+          return { ...u, hiddenNav: JSON.parse(localStorage.getItem(`manager_stock_hidden_nav:${u.id}`) || '[]') };
+        } catch {
+          return u;
+        }
+      });
     return api<AuthUser>('/auth/me');
+  },
+  async saveHiddenNav(hiddenNav: string[]): Promise<AuthUser> {
+    if (!isDesktopMode())
+      return api<AuthUser>('/auth/me/preferences', { method: 'PUT', body: JSON.stringify({ hiddenNav }) });
+    // Desktop demo: no server, so the choice stays in this browser.
+    const current = await desktop.auth.me();
+    localStorage.setItem(`manager_stock_hidden_nav:${current.id}`, JSON.stringify(hiddenNav));
+    return { ...current, hiddenNav };
   },
   logout() {
     if (isDesktopMode()) return desktop.auth.logout();
     return api<{ ok: boolean }>('/auth/logout', { method: 'POST' });
+  },
+  /** Server only: the desktop demo hides this. Keeps this device signed in and closes the others. */
+  changePassword(currentPassword: string, newPassword: string) {
+    return api<{ ok: boolean; closedSessions: number }>('/auth/me/password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+  },
+  logoutAll() {
+    return api<{ ok: boolean; closedSessions: number }>('/auth/logout-all', { method: 'POST' });
   },
 };
 
@@ -1650,23 +1678,66 @@ export async function updateServiceAppointmentStatus(id: string, status: Service
   });
 }
 
-/** paymentUrl: link de suscripción del proveedor (Mercado Pago); null mientras no esté configurado. */
+/** Funciones que habilita cada plan (la API las valida; la interfaz solo las muestra u oculta). */
+export type PlanFeature =
+  | 'pos'
+  | 'inventory'
+  | 'catalog'
+  | 'customers'
+  | 'suppliers'
+  | 'cash'
+  | 'reports_basic'
+  | 'custom_roles'
+  | 'product_import'
+  | 'purchasing'
+  | 'transfers'
+  | 'inventory_counts'
+  | 'audit_log'
+  | 'priority_support';
+
+/** No hay plan gratis: 'none' es "Sin plan" (solo lectura). Emprendedor trae 1 mes de prueba. */
 export interface SubscriptionPlanRecord {
-  id: 'free' | 'entrepreneur' | 'business' | 'enterprise';
+  id: 'none' | 'entrepreneur' | 'business' | 'enterprise';
   name: string;
   priceCOP: number;
   maxUsers: number;
   maxProducts: number;
-  paymentUrl?: string | null;
+  trialDays?: number;
+  features?: PlanFeature[];
+  featureLabels?: string[];
+  selectable?: boolean;
+  /** Hay un link de Mercado Pago configurado para este plan. */
+  checkoutAvailable?: boolean;
 }
 export interface BusinessSubscriptionRecord {
   businessId: string;
   plan: SubscriptionPlanRecord;
   status: 'active' | 'pending_payment' | 'expired' | 'cancelled';
   pendingPlan: SubscriptionPlanRecord | null;
+  inForce?: boolean;
+  features?: PlanFeature[];
+  onTrial?: boolean;
+  trialEndsAt?: string | null;
+  trialAvailable?: boolean;
+  mercadoPagoLinked?: boolean;
   startedAt: string | null;
   expiresAt: string | null;
   updatedAt: string | null;
+}
+export interface SubscriptionCheckoutRecord extends BusinessSubscriptionRecord {
+  /** Link de Mercado Pago ligado a esta solicitud; null si el pago se verifica manualmente. */
+  checkoutUrl: string | null;
+  checkoutWithTrial: boolean;
+}
+export interface PlanFeaturesRecord {
+  planId: SubscriptionPlanRecord['id'];
+  planName: string;
+  inForce: boolean;
+  features: PlanFeature[];
+  onTrial: boolean;
+  trialEndsAt: string | null;
+  expiresAt: string | null;
+  status: BusinessSubscriptionRecord['status'];
 }
 export async function getSubscriptionPlans() {
   if (isDesktopMode()) return desktop.subscription.plans();
@@ -1676,9 +1747,66 @@ export async function getBusinessSubscription() {
   if (isDesktopMode()) return desktop.subscription.current();
   return api<BusinessSubscriptionRecord>('/subscription');
 }
-export async function selectSubscriptionPlan(planId: SubscriptionPlanRecord['id']) {
+export async function getPlanFeatures(): Promise<PlanFeaturesRecord> {
+  if (isDesktopMode()) return desktop.subscription.features();
+  return api<PlanFeaturesRecord>('/subscription/features');
+}
+export async function selectSubscriptionPlan(planId: PaidPlanId): Promise<SubscriptionCheckoutRecord> {
   if (isDesktopMode()) return desktop.subscription.select(planId);
-  return api<BusinessSubscriptionRecord>('/subscription', { method: 'PUT', body: JSON.stringify({ planId }) });
+  return api<SubscriptionCheckoutRecord>('/subscription', { method: 'PUT', body: JSON.stringify({ planId }) });
+}
+/** Al volver de Mercado Pago: el backend verifica la suscripción en la API de Mercado Pago. */
+export async function confirmMercadoPagoReturn(preapprovalId: string) {
+  if (isDesktopMode()) throw new Error('El pago con Mercado Pago requiere conexión con el servidor.');
+  return api<BusinessSubscriptionRecord & { mercadoPagoResult: string }>('/subscription/mercadopago/confirm', {
+    method: 'POST',
+    body: JSON.stringify({ preapprovalId }),
+  });
+}
+
+/** Pasarela propia (Checkout Bricks): la Public Key es pública por diseño; el monto lo fija el backend. */
+export interface CheckoutConfigRecord {
+  enabled: boolean;
+  publicKey: string | null;
+  trialAvailable: boolean;
+  plans: { id: PaidPlanId; name: string; priceCOP: number; trialDays: number }[];
+}
+export interface OneTimePaymentForm {
+  payment_method_id: string;
+  token?: string;
+  issuer_id?: string;
+  installments?: number;
+  financial_institution?: string;
+  payer: {
+    email: string;
+    entity_type?: 'individual' | 'association';
+    first_name?: string;
+    last_name?: string;
+    identification?: { type: string; number: string };
+    address?: Record<string, string>;
+    phone?: { area_code?: string; number?: string };
+  };
+}
+export async function getCheckoutConfig() {
+  if (isDesktopMode())
+    return { enabled: false, publicKey: null, trialAvailable: false, plans: [] } as CheckoutConfigRecord;
+  return api<CheckoutConfigRecord>('/subscription/checkout-config');
+}
+export async function subscribeWithCard(input: {
+  planId: PaidPlanId;
+  cardTokenId: string;
+  payerEmail: string;
+  useTrial: boolean;
+}) {
+  return api<BusinessSubscriptionRecord & { mercadoPagoResult: string }>('/subscription/card', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+export async function payOneMonth(planId: PaidPlanId, formData: OneTimePaymentForm) {
+  return api<
+    BusinessSubscriptionRecord & { paymentStatus: string; mercadoPagoResult: string; redirectUrl: string | null }
+  >('/subscription/payment', { method: 'POST', body: JSON.stringify({ planId, formData }) });
 }
 
 export interface SubscriptionPaymentRecord {
@@ -1694,8 +1822,8 @@ export interface PlatformSubscriptionRecord extends BusinessSubscriptionRecord {
   lastPayment?: SubscriptionPaymentRecord | null;
 }
 /** confirm_payment: activa la solicitud pendiente. renew: registra el cobro de un periodo sin solicitud. */
-export type PlatformSubscriptionAction = 'confirm_payment' | 'renew' | 'cancel_request';
-export type PaidPlanId = Exclude<SubscriptionPlanRecord['id'], 'free'>;
+export type PlatformSubscriptionAction = 'confirm_payment' | 'renew' | 'cancel_request' | 'link_mercadopago';
+export type PaidPlanId = Exclude<SubscriptionPlanRecord['id'], 'none'>;
 export async function getPlatformSubscriptions() {
   if (isDesktopMode()) return desktop.platform.subscriptions();
   return api<PlatformSubscriptionRecord[]>('/platform/subscriptions');
@@ -1854,6 +1982,14 @@ export async function updateBusinessUser(
 ) {
   if (isDesktopMode()) return desktop.users.update(id, patch);
   return api<BusinessUserRecord>(`/users/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(patch) });
+}
+
+/** The owner (or an admin, for cashiers) sets a new password for an employee; their sessions close. */
+export async function resetBusinessUserPassword(id: string, newPassword: string) {
+  return api<{ ok: boolean }>(`/users/${encodeURIComponent(id)}/password`, {
+    method: 'POST',
+    body: JSON.stringify({ newPassword }),
+  });
 }
 
 export interface SupportMessageRecord {
@@ -2288,6 +2424,10 @@ export const dataService = {
       return serverCreated;
     }
     {
+      if (request.paymentMethod === 'credit' || request.payments?.some(p => p.method === 'credit'))
+        throw new Error('El fiado necesita conexión con el servidor para controlar el cupo del cliente.');
+      if (request.items.some(item => item.options?.length))
+        throw new Error('Las opciones del menú necesitan conexión con el servidor.');
       const db = readLocal();
       const previous = db.sales.find(
         s => s.idempotencyKey === request.idempotencyKey || s.id === request.idempotencyKey,
@@ -2760,7 +2900,7 @@ export const dataService = {
         productId: product.id,
         productName: product.name,
         yieldQuantity: input.yieldQuantity,
-        instructions: input.instructions,
+        instructions: input.instructions ?? '',
         ingredients,
       };
       db.recipes = [...db.recipes.filter(r => r.productId !== input.productId), record];
@@ -2870,12 +3010,14 @@ export const dataService = {
   },
   async addOrderItems(
     orderId: string,
-    items: { productId: string; quantity: number; notes?: string }[],
+    items: { productId: string; quantity: number; notes?: string; options?: string[] }[],
   ): Promise<OrderRecord> {
     try {
       await api(`/orders/${encodeURIComponent(orderId)}/items`, { method: 'POST', body: JSON.stringify({ items }) });
     } catch (error) {
       if (!canFallbackToLocal(error)) throw error;
+      if (items.some(item => item.options?.length))
+        throw new Error('Las opciones del menú necesitan conexión con el servidor.');
       const db = readLocal();
       const order = db.orders.find(o => o.id === orderId);
       if (!order) throw new Error('Pedido no encontrado.');
@@ -2929,6 +3071,7 @@ export const dataService = {
           quantity: item.quantity,
           unitPrice: item.unit_price || item.unitPrice,
           notes: item.notes,
+          options: item.options || [],
         })),
       })) as OrderRecord[];
       const db = readLocal();
@@ -2949,6 +3092,8 @@ export const dataService = {
       );
     } catch (error) {
       if (!canFallbackToLocal(error)) throw error;
+      if (input.items.some(item => item.options?.length))
+        throw new Error('Las opciones del menú necesitan conexión con el servidor.');
     }
     if (serverCreated) {
       const db = readLocal();
@@ -3259,20 +3404,6 @@ export const dataService = {
   },
   async cancelPurchaseOrder(id: string): Promise<PurchaseOrderRecord> {
     return api<PurchaseOrderRecord>(`/inventory/purchase-orders/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
-  },
-  async getPhysicalCounts(limit = 50): Promise<PhysicalCountRecord[]> {
-    try {
-      return await api<PhysicalCountRecord[]>(`/inventory/counts?limit=${limit}`);
-    } catch (error) {
-      if (!canFallbackToLocal(error)) throw error;
-      return [];
-    }
-  },
-  async createPhysicalCount(input: {
-    notes?: string;
-    items: Array<{ productId: string; countedQuantity: number }>;
-  }): Promise<PhysicalCountRecord> {
-    return api<PhysicalCountRecord>('/inventory/counts', { method: 'POST', body: JSON.stringify(input) });
   },
   async getTransfers(status?: string): Promise<TransferRecord[]> {
     const params = status ? `?status=${encodeURIComponent(status)}` : '';

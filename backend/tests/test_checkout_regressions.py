@@ -9,11 +9,13 @@ os.environ['MANAGER_STOCK_DB'] = str(Path(TEMP.name) / 'test.db')
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from fastapi.testclient import TestClient
 from backend.main import app, connection
+from backend.tests.plan_support import activate_all_plans
 
 
 def run():
     with TestClient(app) as c:
         response = c.post('/api/auth/register', json={'name': 'Owner', 'email': 'owner@test.local', 'password': 'TestPassword123!'})
+        activate_all_plans()  # sin plan gratis, el negocio nuevo queda en solo lectura
         auth = {'Authorization': 'Bearer ' + response.json()['access_token']}
         config = {'type': 'restaurant', 'name': 'Food', 'currency': 'COP', 'taxRate': 0, 'features': {'inventory': True, 'pos': True}, 'foodConfig': {'activeModules': ['menu', 'caja', 'pedidos', 'inventario']}}
         assert c.put('/api/business/config', headers=auth, json=config).status_code == 200
@@ -59,6 +61,7 @@ def run():
         assert c.get(f'/api/orders/{oid2}', headers=auth).json()['status'] == 'preparing'
         # Another tenant cannot charge an order, even knowing its identifier.
         other = c.post('/api/auth/register', json={'name': 'Other', 'email': 'other@test.local', 'password': 'TestPassword123!'}).json()
+        activate_all_plans()  # el segundo negocio también necesita un plan para que el 404 pruebe el aislamiento
         other_auth = {'Authorization': 'Bearer ' + other['access_token']}
         c.put('/api/business/config', headers=other_auth, json=config)
         c.post('/api/cash/sessions', headers=other_auth, json={'openingAmount': 0})  # so the 404 proves isolation, not a missing shift

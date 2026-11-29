@@ -19,7 +19,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from backend.core.config import CORS_EXTRA_ORIGINS, CORS_ORIGIN_REGEX, SCHEMA_PATH
+from backend.core.config import CORS_EXTRA_ORIGINS, CORS_ORIGIN_REGEX, DB_PATH, SCHEMA_PATH
 from backend.core.db import connection, timestamp_iso
 from backend.core.middleware import authenticate_and_authorize
 from backend.core.schema import init_database
@@ -30,13 +30,18 @@ from backend.routers import (
     business,
     cash,
     catalog,
+    commerce,
+    count_reviews,
+    customer_credit,
     inventory,
     inventory_counts,
     inventory_reports,
     inventory_transfers,
     orders,
+    product_options,
     purchase_orders,
     recipes,
+    returns,
     sales,
     subscriptions,
     suppliers,
@@ -66,7 +71,6 @@ def prepare_database() -> None:
     """Crea/migra el esquema y ejecuta una limpieza inicial. Síncrono: lo usan también los scripts."""
     from pathlib import Path
     import os
-    from backend.core.config import DB_PATH
     from backend.backups import create_backup
     from backend.core.db import table_exists
     with connection() as conn:
@@ -78,7 +82,28 @@ def prepare_database() -> None:
     from backend.migrations import migrate
     with connection() as conn:
         migrate(conn)
+    ensure_env_superadmin()
     run_maintenance()
+
+
+def ensure_env_superadmin() -> None:
+    """En la nube no hay terminal para scripts/create_superadmin.py: si existen
+    MANAGER_STOCK_SUPERADMIN_EMAIL y _PASSWORD, crea esa cuenta al arrancar.
+    Nunca la duplica ni cambia la contraseña de una cuenta que ya existe."""
+    import os
+    import secrets
+    email = os.getenv("MANAGER_STOCK_SUPERADMIN_EMAIL", "").strip().lower()
+    password = os.getenv("MANAGER_STOCK_SUPERADMIN_PASSWORD", "")
+    if not email or not password:
+        return
+    with connection() as conn:
+        if conn.execute("SELECT 1 FROM auth_users WHERE email=?", (email,)).fetchone():
+            return
+        conn.execute(
+            "INSERT INTO auth_users (id,business_id,full_name,email,password_hash,role,active) VALUES (?,NULL,?,?,?,'superadmin',1)",
+            ("SA-" + secrets.token_hex(8).upper(), os.getenv("MANAGER_STOCK_SUPERADMIN_NAME", "").strip() or "Plataforma", email, hash_password(password)),
+        )
+    logger.info("SUPERADMIN creado desde variables de entorno: %s", email)
 
 
 async def maintenance_worker() -> None:
@@ -90,6 +115,8 @@ async def maintenance_worker() -> None:
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     prepare_database()
+    from backend.core.bootstrap import bootstrap_superadmin
+    bootstrap_superadmin()
     import os
     from backend.core.config import DB_PATH
     from backend.backups import backup_worker
@@ -111,6 +138,10 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="Manager Stock API", version="1.0.0", description="API local para inventario, ventas, proveedores y pedidos.", lifespan=lifespan)
 
+# The last middleware added is the outermost. CORS goes after the auth middleware so its headers
+# also reach the 401/403 answered by it; otherwise the browser reports them as "Failed to fetch".
+app.middleware("http")(authenticate_and_authorize)
+
 app.add_middleware(
     CORSMiddleware,
     # Orígenes: ver CORS_* en backend/core/config.py (loopback siempre; LAN solo con
@@ -123,36 +154,24 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
     expose_headers=["Retry-After"],
 )
-# Registrado después de CORS para que quede como capa externa (mismo orden que antes).
-app.middleware("http")(authenticate_and_authorize)
-
 # Orden de registro del prototipo: auth, business, subscriptions, platform, support,
 # system, catalog, sales, suppliers, inventory, purchase_orders, inventory_counts,
 # inventory_transfers, inventory_reports, cash, hotel, services, orders, tables, recipes.
 for module in (
     auth, business, subscriptions, support, system, catalog, sales, suppliers,
     inventory, purchase_orders, inventory_counts, inventory_transfers,
-    inventory_reports, cash, orders, tables, recipes,
+    inventory_reports, cash, orders, tables, recipes, product_options,
+    commerce, customer_credit, returns, count_reviews,
 ):
     app.include_router(module.router)
 
-# Módulos de dominio que leen nombres de este módulo (`from . import main as core`).
-# Como en el prototipo, se importan al final, cuando esos nombres ya existen.
-from backend.core.context import current_business_id, current_identity
-from backend.core.db import audit
-from backend.core.security import has_permission
-from backend.schemas import PaymentPartPayload
-from backend.services.inventory import (
-    add_product_stock,
-    consume_product_stock,
-    current_operator,
-    fetch_inventory_product,
-    new_inventory_operation,
-    validate_product_quantity,
-)
-from backend.services.sales import get_sale
-from backend.services.cash import cash_session_out
-from backend.routers.inventory_counts import physical_count_out
-from backend import commerce, returns, count_reviews
-for domain in (commerce, returns, count_reviews):
-    app.include_router(domain.router)
+
+
+# --- Producción: un solo servidor para la web y la API ------------------------
+# Con MANAGER_STOCK_FRONTEND_DIST apuntando al build de Vite (carpeta dist), la API
+# también sirve la aplicación web en el mismo dominio HTTPS. Las rutas /api y
+# /uploads tienen prioridad; cualquier otra ruta devuelve index.html (SPA).
+from backend.core.web import mount_frontend, security_headers  # noqa: E402
+
+app.middleware("http")(security_headers)
+mount_frontend(app)
