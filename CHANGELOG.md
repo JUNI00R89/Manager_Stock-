@@ -44,6 +44,8 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 - Los 401/403 llegan al navegador con cabeceras CORS (antes se veían como
   «Failed to fetch»).
 - El resumen de bodega ya no responde error 500.
+- La solicitud de plantilla a medida funciona en el onboarding aunque el
+  negocio aún no tenga plan (PEN-31).
 
 ### Security
 - react-router 7.18.7 corrige sus vulnerabilidades altas (PEN-09 parcial).

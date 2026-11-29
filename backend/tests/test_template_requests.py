@@ -13,7 +13,6 @@ with tempfile.TemporaryDirectory() as temp:
     from fastapi.testclient import TestClient
     from backend.main import app, connection
     from backend.services.template_requests import deliver_pending
-    from backend.tests.plan_support import activate_all_plans
 
     with TestClient(app) as client:
         base = "/api/template-requests"
@@ -21,7 +20,7 @@ with tempfile.TemporaryDirectory() as temp:
         account = client.post("/api/auth/register", json={
             "name": "Propietaria", "email": "contacto@example.test", "password": "PruebaSegura123!"
         }).json()
-        activate_all_plans()  # sin plan gratis, el negocio nuevo queda en solo lectura (PEN-31)
+        # Sin activar plan: la solicitud se hace desde el onboarding (PEN-31).
         headers = {"Authorization": "Bearer " + account["access_token"]}
         rates = client.get(base + "/rates", headers=headers).json()
         data = {"company": "Bodega Sur", "idea": "Quiero gestionar reservas por sucursal.",
