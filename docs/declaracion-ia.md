@@ -131,3 +131,14 @@ autor (ver `CONTRIBUTING.md`).
 | Validación humana | |
 | Limitaciones | |
 | Responsabilidad | Frank Junior Benítez Mosquera (sincronización); Fabián Marín Montoya (revisión de seguridad y cuentas) |
+
+### Etapa 11, parte 1 — `feat/plataforma`
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Inventario de lo que falta del prototipo para la etapa 11 y de qué módulos depende cada archivo; copia de `platform.py`, `PlatformAdmin.tsx` y dos scripts de prueba; registro del router y de la ruta `/platform`; revisión de cada archivo en busca de credenciales, URLs y datos de demostración; paso nuevo en la CI; verificación de la API y de la pantalla con un SUPERADMIN de prueba en una base local; documentación. |
+| Autoría | Frank Junior Benítez Mosquera: API de la plataforma, pruebas, CI y documentación. Miguel Ángel Castilla Bedoya: pantalla `PlatformAdmin.tsx` y su ruta, en la rama `feat/plataforma-pantalla`. |
+| Partes afectadas | `backend/routers/platform.py`, `backend/main.py`, `src/app/pages/PlatformAdmin.tsx`, `src/app/routes.tsx`, `scripts/test_permissions.cjs`, `scripts/test_sale_metrics.cjs`, `.github/workflows/ci.yml` y documentación. |
+| Validación humana | |
+| Limitaciones | La prueba de integración completa, `test_edit_catalogs.py`, la prueba de navegador del comercio y los datos de demostración quedan para la parte 2 (PEN-34). |
+| Responsabilidad | Frank Junior Benítez Mosquera (backend y pruebas); Miguel Ángel Castilla Bedoya (pantalla) |

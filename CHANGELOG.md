@@ -9,6 +9,10 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 ## [Unreleased]
 
 ### Added
+- Plataforma (etapa 11, parte 1): API y pantalla de administración global
+  para el SUPERADMIN en `/platform` (resumen, negocios, suscripciones,
+  usuarios, soporte y auditoría con exportación a CSV); pruebas de permisos
+  y de métricas de ventas en la CI.
 - Suscripciones con Mercado Pago: link por plan ligado a un intento de pago,
   webhook con firma HMAC, verificación de cada suscripción y cobro en la API de
   Mercado Pago, confirmación al volver del pago, cancelación de la suscripción

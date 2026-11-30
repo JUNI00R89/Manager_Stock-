@@ -97,3 +97,14 @@ funciona; el dashboard muestra el aviso de PEN-14.
 | `test_customer_credit.py` | Fiado: cupo, abonos y devoluciones |
 | `test_inventory_locations.py` | Ubicaciones por defecto protegidas y stock negativo con permiso propio |
 | Frontend | `BarcodeScanner`, `ResetPasswordDialog`, `Account`, `Locations`, `productOptions`, `abonoReceipt`, `productLookup`, `salesSummary`, `themeWave`, `installedApp`, `desktopConnected` |
+
+## Pruebas agregadas en la etapa 11, parte 1 (plataforma)
+
+| Archivo | Cubre |
+|---|---|
+| `scripts/test_permissions.cjs` | Rutas permitidas por tipo de negocio y módulos activos, roles personalizados y acciones de empleados |
+| `scripts/test_sale_metrics.cjs` | Total neto, ingresos y costo de ventas con devoluciones y descuentos; ventas anuladas; celdas CSV sin fórmulas |
+
+Se corren con `node scripts/test_permissions.cjs` y `node scripts/test_sale_metrics.cjs`
+(necesitan `npm ci`, porque compilan el código TypeScript con `typescript`). La CI las
+corre después del build.
