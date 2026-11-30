@@ -25,10 +25,11 @@ from fastapi.responses import JSONResponse
 from backend.core.context import _current_identity
 from backend.core.db import connection
 from backend.core.plans import effective_plan_id, subscription_denial
+from backend.core.security import renew_session_if_due
 
 # El webhook de Mercado Pago es público pero exige firma HMAC (ver routers/subscriptions.py).
 PUBLIC_PATHS = {"/api/health", "/api/auth/login", "/api/auth/register", "/api/subscription/plans", "/api/webhooks/mercadopago"}
-SESSION_PATHS = {"/api/auth/me", "/api/auth/logout", "/api/auth/logout-all", "/api/auth/me/preferences", "/api/auth/me/password"}
+SESSION_PATHS = {"/api/auth/me", "/api/auth/logout", "/api/auth/logout-all", "/api/auth/me/preferences", "/api/auth/me/password", "/api/auth/me/accept-terms"}
 # Cualquier usuario del negocio puede saber qué plan rige (para mostrar u ocultar módulos).
 PLAN_INFO_PATH = "/api/subscription/features"
 SUSPENSION_ALLOWED_PATHS = SESSION_PATHS | {"/api/suspension/status", "/api/support/messages", "/api/support/case"}
@@ -207,6 +208,7 @@ def _forbidden(detail: str, **extra) -> JSONResponse:
 SESSION_QUERY = """SELECT u.id,u.business_id,u.email,u.full_name,u.role,u.custom_role_id,u.active,
     u.created_at,b.id AS business_row_id,b.active AS business_active,b.business_type,b.settings_json,
     b.suspension_reason,b.suspension_description,b.suspended_at,s.token_hash,
+    s.expires_at AS session_expires_at,s.persistent AS session_persistent,
     cr.id AS custom_role_row_id,cr.permissions_json AS custom_permissions_json,
     bs.plan_id AS sub_plan_id,bs.status AS sub_status,bs.expires_at AS sub_expires_at
     FROM auth_sessions s JOIN auth_users u ON u.id=s.user_id
@@ -286,8 +288,13 @@ async def authenticate_and_authorize(request: Request, call_next):
     if denial:
         return _forbidden(denial)
 
+    # La sesión se renueva con el uso; el frontend lee el vencimiento para avisar antes de que se cierre.
+    session_expires = renew_session_if_due(row["token_hash"], row["session_expires_at"], bool(row["session_persistent"]))
     marker = _current_identity.set(identity)
     try:
-        return await call_next(request)
+        response = await call_next(request)
     finally:
         _current_identity.reset(marker)
+    if path != "/api/auth/logout":
+        response.headers["X-Session-Expires"] = session_expires
+    return response

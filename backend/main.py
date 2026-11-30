@@ -157,7 +157,7 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
-    expose_headers=["Retry-After"],
+    expose_headers=["Retry-After", "X-Session-Expires"],
 )
 # Orden de registro del prototipo: auth, business, subscriptions, platform, support,
 # system, catalog, sales, suppliers, inventory, purchase_orders, inventory_counts,

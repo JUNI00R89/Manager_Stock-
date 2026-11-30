@@ -88,6 +88,8 @@ const Availability = lazy(() =>
 const Housekeeping = lazy(() =>
   import('./pages/hotel/Housekeeping').then(module => ({ default: module.Housekeeping })),
 );
+const Terms = lazy(() => import('./pages/Legal').then(module => ({ default: module.Terms })));
+const Privacy = lazy(() => import('./pages/Legal').then(module => ({ default: module.Privacy })));
 import { AppShell } from './components/AppShell';
 import { PlanGate } from './components/PlanGate';
 
@@ -244,6 +246,8 @@ export const router = createBrowserRouter([
     <PublicRoute>{isInstalledApp() ? <Navigate to="/login" replace /> : <LandingPage />}</PublicRoute>,
   ),
   appRoute('/descargas', <Downloads />),
+  appRoute('/terminos', <Terms />),
+  appRoute('/privacidad', <Privacy />),
   appRoute(
     '/login',
     <PublicRoute>
