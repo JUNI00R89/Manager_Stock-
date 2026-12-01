@@ -26,9 +26,9 @@ Sprints: ver [`docs/sprints/`](sprints/README.md). Etapas:
 | EP-07 | Traslados, conteo y sucursales | 7 | R3 | Pendiente |
 | EP-08 | Escáner de códigos | 6 | R2 | En revisión |
 | EP-09 | Restaurante | 8 | R3 | Pendiente |
-| EP-10 | Hotel | 9 | R4 | Pendiente |
+| EP-10 | Hotel | 9 | R4 | En revisión |
 | EP-11 | Bodega | 7 | R3 | Pendiente |
-| EP-12 | Servicios con citas | 10 | R4 | Pendiente |
+| EP-12 | Servicios con citas | 10 | R4 | En revisión |
 | EP-13 | Usuarios y roles | 2, 3 | R1 | Hecho |
 
 ## Requisitos funcionales
@@ -48,10 +48,10 @@ Sprints: ver [`docs/sprints/`](sprints/README.md). Etapas:
 | RF-11 | Escáner por cámara y USB | Must | EP-08 | 6 | R2 | `feat/ventas-caja` | EV-023 | En revisión (PEN-22: librería desde CDN) |
 | RF-12 | Comandas de cocina | Should | EP-09 | 8 | R3 | — | — | Pendiente |
 | RF-13 | Gestión de mesas | Should | EP-09 | 8 | R3 | — | — | Pendiente |
-| RF-14 | Control de habitaciones | Should | EP-10 | 9 | R4 | — | — | Pendiente |
-| RF-15 | Limpieza de hotel | Could | EP-10 | 9 | R4 | — | — | Pendiente |
+| RF-14 | Control de habitaciones | Should | EP-10 | 9 | R4 | `feat/hotel` | EV-039, EV-040, EV-041 | En revisión |
+| RF-15 | Limpieza de hotel | Could | EP-10 | 9 | R4 | `feat/hotel` | EV-040, EV-041 | En revisión |
 | RF-16 | Ubicaciones y lotes | Should | EP-11 | 7 | R3 | — | — | Pendiente |
-| RF-17 | Agenda de citas | Should | EP-12 | 10 | R4 | — | — | Pendiente |
+| RF-17 | Agenda de citas | Should | EP-12 | 10 | R4 | `feat/servicios-citas` | EV-042, EV-043, EV-044 | En revisión |
 | RF-18 | Ficha de cliente | Should | EP-12 | 6, 10 | R2, R4 | `feat/ventas-caja` | EV-021 | Parcial: clientes con historial de compras en la etapa 6; visitas e inasistencias en la etapa 10 |
 | RF-19 | Control de acceso RBAC | Must | EP-13 | 2, 3 (cada módulo amplía) | R1 | #3, #4, #7 | EV-005, EV-008, EV-018 | Hecho; se amplía con cada módulo |
 | RF-20 | Registro de auditoría | Should | EP-13 | 2, 3 | R1 | #3, #4 | EV-005, EV-009 | Hecho |

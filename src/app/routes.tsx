@@ -51,6 +51,10 @@ const Notifications = lazy(() => import('./pages/Notifications').then(module => 
 const Reports = lazy(() => import('./pages/Reports').then(module => ({ default: module.Reports })));
 const Customers = lazy(() => import('./pages/Customers').then(module => ({ default: module.Customers })));
 const Billing = lazy(() => import('./pages/Billing').then(module => ({ default: module.Billing })));
+const Appointments = lazy(() =>
+  import('./pages/services/Appointments').then(module => ({ default: module.Appointments })),
+);
+const Services = lazy(() => import('./pages/services/Services').then(module => ({ default: module.Services })));
 const Subscription = lazy(() => import('./pages/Subscription').then(module => ({ default: module.Subscription })));
 const SubscriptionCheckout = lazy(() =>
   import('./pages/SubscriptionCheckout').then(module => ({ default: module.SubscriptionCheckout })),
@@ -61,8 +65,18 @@ const ActivityLog = lazy(() => import('./pages/ActivityLog').then(module => ({ d
 const SuspendedBusiness = lazy(() =>
   import('./pages/SuspendedBusiness').then(module => ({ default: module.SuspendedBusiness })),
 );
+const PlatformAdmin = lazy(() => import('./pages/PlatformAdmin').then(module => ({ default: module.PlatformAdmin })));
 const LandingPage = lazy(() => import('./pages/LandingPage').then(module => ({ default: module.LandingPage })));
 const Downloads = lazy(() => import('./pages/Downloads').then(module => ({ default: module.Downloads })));
+const HotelToday = lazy(() => import('./pages/hotel/Today').then(module => ({ default: module.HotelToday })));
+const HotelIncome = lazy(() => import('./pages/hotel/Income').then(module => ({ default: module.HotelIncome })));
+const Rooms = lazy(() => import('./pages/hotel/Rooms').then(module => ({ default: module.Rooms })));
+const Availability = lazy(() =>
+  import('./pages/hotel/Availability').then(module => ({ default: module.Availability })),
+);
+const Housekeeping = lazy(() =>
+  import('./pages/hotel/Housekeeping').then(module => ({ default: module.Housekeeping })),
+);
 import { AppShell } from './components/AppShell';
 import { PlanGate } from './components/PlanGate';
 
@@ -238,6 +252,7 @@ export const router = createBrowserRouter([
     </BusinessSetupRoute>,
   ),
   appRoute('/suspended', protect(<SuspendedBusiness />)),
+  appRoute('/platform', protect(<PlatformAdmin />)),
   {
     // Ruta sin path: aporta el marco persistente y la protección compartida.
     element: protect(<AppShell />),
@@ -301,8 +316,15 @@ export const router = createBrowserRouter([
       { path: 'warehouse/reports', element: <WarehouseReports /> },
       { path: 'warehouse/settings', element: <WarehouseSettings /> },
       { path: 'customers', element: <Customers /> },
+      { path: 'services', element: <Services /> },
+      { path: 'services/appointments', element: <Appointments /> },
       { path: 'billing', element: <Billing /> },
       { path: 'notifications', element: <Notifications /> },
+      { path: 'hotel/today', element: <HotelToday /> },
+      { path: 'hotel/income', element: <HotelIncome /> },
+      { path: 'hotel/rooms', element: <Rooms /> },
+      { path: 'hotel/availability', element: <Availability /> },
+      { path: 'hotel/housekeeping', element: <Housekeeping /> },
       { path: 'users-roles', element: <UsersRoles /> },
       { path: 'subscription', element: <Subscription /> },
       { path: 'subscription/checkout', element: <SubscriptionCheckout /> },
