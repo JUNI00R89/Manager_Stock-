@@ -44,6 +44,9 @@ from backend.routers import (
     recipes,
     returns,
     sales,
+    scheduling,
+    service_checkout,
+    services,
     subscriptions,
     suppliers,
     support,
@@ -163,8 +166,11 @@ for module in (
     inventory, purchase_orders, inventory_counts, inventory_transfers,
     inventory_reports, cash, hotel, orders, tables, recipes, product_options,
     commerce, customer_credit, returns, count_reviews,
+    inventory_reports, cash, services, orders, tables, recipes, product_options,
+    commerce, customer_credit, returns, scheduling, service_checkout, count_reviews,
 ):
     app.include_router(module.router)
+app.include_router(scheduling.appointment_router)
 
 
 

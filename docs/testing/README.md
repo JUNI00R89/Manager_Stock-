@@ -107,3 +107,10 @@ funciona; el dashboard muestra el aviso de PEN-14.
 | `test_hotel_schedule_refunds.py` | Mover reservas, cruces, reservas y devoluciones concurrentes, ingresos y zona horaria |
 | `test_restaurant_hotel_regressions.py` | Pedidos compartidos, transiciones en conflicto, limpieza persistida |
 | `test_hotel_browser.py`, `test_hotel_local_browser.py` | De navegador (Playwright); solo con `MANAGER_STOCK_E2E=1` |
+## Pruebas agregadas en la etapa 10 (servicios y citas)
+
+| Archivo | Cubre |
+|---|---|
+| `test_services_appointments.py` | Horario del profesional al crear y editar; cobro único de la cita como venta |
+| `test_operations.py` | Cobro de servicios, disponibilidad y tiempo entre citas, reprogramación, caja, conteos revisados y restauración |
+| `test_revision_tecnica.py` | Hallazgos de seguridad #1, #2 y #3 del informe del 15/11/2026 |

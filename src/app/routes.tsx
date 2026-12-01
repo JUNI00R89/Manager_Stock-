@@ -51,6 +51,10 @@ const Notifications = lazy(() => import('./pages/Notifications').then(module => 
 const Reports = lazy(() => import('./pages/Reports').then(module => ({ default: module.Reports })));
 const Customers = lazy(() => import('./pages/Customers').then(module => ({ default: module.Customers })));
 const Billing = lazy(() => import('./pages/Billing').then(module => ({ default: module.Billing })));
+const Appointments = lazy(() =>
+  import('./pages/services/Appointments').then(module => ({ default: module.Appointments })),
+);
+const Services = lazy(() => import('./pages/services/Services').then(module => ({ default: module.Services })));
 const Subscription = lazy(() => import('./pages/Subscription').then(module => ({ default: module.Subscription })));
 const SubscriptionCheckout = lazy(() =>
   import('./pages/SubscriptionCheckout').then(module => ({ default: module.SubscriptionCheckout })),
@@ -310,6 +314,8 @@ export const router = createBrowserRouter([
       { path: 'warehouse/reports', element: <WarehouseReports /> },
       { path: 'warehouse/settings', element: <WarehouseSettings /> },
       { path: 'customers', element: <Customers /> },
+      { path: 'services', element: <Services /> },
+      { path: 'services/appointments', element: <Appointments /> },
       { path: 'billing', element: <Billing /> },
       { path: 'notifications', element: <Notifications /> },
       { path: 'hotel/today', element: <HotelToday /> },
