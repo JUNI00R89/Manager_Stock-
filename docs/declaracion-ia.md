@@ -132,6 +132,16 @@ autor (ver `CONTRIBUTING.md`).
 | Limitaciones | |
 | Responsabilidad | Frank Junior Benítez Mosquera (sincronización); Fabián Marín Montoya (revisión de seguridad y cuentas) |
 
+### Etapa 9 — `feat/hotel`
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Inventario del hotel en el prototipo; copia de `hotel.py`, seis pruebas, nueve pantallas, el recibo y las rutas; revisión de cada archivo en busca de credenciales, URLs, SQL armado con texto e HTML inyectado (el recibo usa nodos de texto); adaptación de cuatro pruebas a «sin plan gratis»; verificación en el navegador integrado; documentación. |
+| Autoría | Fabián Marín Montoya: API del hotel y sus pruebas. Miguel Ángel Castilla Bedoya: pantallas del hotel. Frank Junior Benítez Mosquera: portado, verificación y documentación. |
+| Partes afectadas | `backend/routers/hotel.py`, `backend/main.py`, `backend/tests/test_hotel_*.py`, `backend/tests/test_restaurant_hotel_regressions.py`, `src/app/pages/hotel/`, `src/app/utils/hotelReceipt.ts`, `src/app/routes.tsx` y documentación. |
+| Validación humana | |
+| Limitaciones | |
+| Responsabilidad | Fabián Marín Montoya (backend); Miguel Ángel Castilla Bedoya (pantallas); Frank Junior Benítez Mosquera (portado) |
 ### Etapa 10 — `feat/servicios-citas`
 
 | Campo | Contenido |

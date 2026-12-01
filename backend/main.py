@@ -33,6 +33,7 @@ from backend.routers import (
     commerce,
     count_reviews,
     customer_credit,
+    hotel,
     inventory,
     inventory_counts,
     inventory_reports,
@@ -163,7 +164,7 @@ app.add_middleware(
 for module in (
     auth, business, subscriptions, support, system, catalog, sales, suppliers,
     inventory, purchase_orders, inventory_counts, inventory_transfers,
-    inventory_reports, cash, services, orders, tables, recipes, product_options,
+    inventory_reports, cash, hotel, services, orders, tables, recipes, product_options,
     commerce, customer_credit, returns, scheduling, service_checkout, count_reviews,
 ):
     app.include_router(module.router)

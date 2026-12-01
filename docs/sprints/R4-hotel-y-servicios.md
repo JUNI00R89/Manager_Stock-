@@ -10,7 +10,7 @@
 
 | Etapa | Contenido | Abre / Revisa |
 |---|---|---|
-| 9 | Hotel: habitaciones con edición, disponibilidad, reservas, cargos, abonos, devoluciones, limpieza, ingresos y pantalla «Hoy» | Miguel / Frank |
+| 9 | Hotel: habitaciones con edición, disponibilidad, reservas, cargos, abonos, devoluciones, limpieza, ingresos y pantalla «Hoy» | Miguel / Frank (en curso: rama `feat/hotel`) |
 | 10 | Servicios y citas: servicios y profesionales con edición, horarios, agenda y cobro de citas; prueba del hallazgo de seguridad #2 | Miguel / Fabián (en curso: rama `feat/servicios-citas`) |
 
 **Épicas:** EP-10, EP-12.

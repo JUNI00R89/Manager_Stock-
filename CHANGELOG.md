@@ -9,6 +9,10 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 ## [Unreleased]
 
 ### Added
+- Hotel (etapa 9): pantalla «Hoy» con llegadas y salidas, calendario de
+  disponibilidad para mover reservas, habitaciones, cuenta del huésped con
+  consumos que descuentan inventario, abonos en caja, devoluciones, recibo
+  imprimible, tablero de limpieza e informe de ingresos.
 - Servicios y citas (etapa 10): catálogo de servicios, profesionales con
   horario semanal, agenda de citas que se pueden mover con mouse, dedo o
   teclado, y cobro de la cita atendida como venta con varios medios de pago

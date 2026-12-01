@@ -67,6 +67,15 @@ const SuspendedBusiness = lazy(() =>
 );
 const LandingPage = lazy(() => import('./pages/LandingPage').then(module => ({ default: module.LandingPage })));
 const Downloads = lazy(() => import('./pages/Downloads').then(module => ({ default: module.Downloads })));
+const HotelToday = lazy(() => import('./pages/hotel/Today').then(module => ({ default: module.HotelToday })));
+const HotelIncome = lazy(() => import('./pages/hotel/Income').then(module => ({ default: module.HotelIncome })));
+const Rooms = lazy(() => import('./pages/hotel/Rooms').then(module => ({ default: module.Rooms })));
+const Availability = lazy(() =>
+  import('./pages/hotel/Availability').then(module => ({ default: module.Availability })),
+);
+const Housekeeping = lazy(() =>
+  import('./pages/hotel/Housekeeping').then(module => ({ default: module.Housekeeping })),
+);
 import { AppShell } from './components/AppShell';
 import { PlanGate } from './components/PlanGate';
 
@@ -309,6 +318,11 @@ export const router = createBrowserRouter([
       { path: 'services/appointments', element: <Appointments /> },
       { path: 'billing', element: <Billing /> },
       { path: 'notifications', element: <Notifications /> },
+      { path: 'hotel/today', element: <HotelToday /> },
+      { path: 'hotel/income', element: <HotelIncome /> },
+      { path: 'hotel/rooms', element: <Rooms /> },
+      { path: 'hotel/availability', element: <Availability /> },
+      { path: 'hotel/housekeeping', element: <Housekeeping /> },
       { path: 'users-roles', element: <UsersRoles /> },
       { path: 'subscription', element: <Subscription /> },
       { path: 'subscription/checkout', element: <SubscriptionCheckout /> },
