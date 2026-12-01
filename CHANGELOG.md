@@ -9,6 +9,10 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 ## [Unreleased]
 
 ### Added
+- Servicios y citas (etapa 10): catálogo de servicios, profesionales con
+  horario semanal, agenda de citas que se pueden mover con mouse, dedo o
+  teclado, y cobro de la cita atendida como venta con varios medios de pago
+  y devoluciones parciales.
 - Suscripciones con Mercado Pago: link por plan ligado a un intento de pago,
   webhook con firma HMAC, verificación de cada suscripción y cobro en la API de
   Mercado Pago, confirmación al volver del pago, cancelación de la suscripción

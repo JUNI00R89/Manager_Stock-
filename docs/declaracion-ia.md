@@ -131,3 +131,14 @@ autor (ver `CONTRIBUTING.md`).
 | Validación humana | |
 | Limitaciones | |
 | Responsabilidad | Frank Junior Benítez Mosquera (sincronización); Fabián Marín Montoya (revisión de seguridad y cuentas) |
+
+### Etapa 10 — `feat/servicios-citas`
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Inventario de servicios y citas en el prototipo; copia de `services.py`, `scheduling.py`, `service_checkout.py`, tres pruebas, dos pantallas y tres componentes; registro de los routers en el orden del prototipo (incluido `appointment_router`); revisión de cada archivo en busca de credenciales, URLs, SQL armado con texto e HTML inyectado; adaptación de tres pruebas a «sin plan gratis» y al plan que incluye roles personalizados; `PaymentFields` traído idéntico desde la etapa 8; verificación en el navegador integrado; documentación. |
+| Autoría | Frank Junior Benítez Mosquera: API de servicios y sus pruebas. Miguel Ángel Castilla Bedoya: pantallas de servicios y citas. Fabián Marín Montoya: `PaymentFields` (mismo commit de contenido que en la etapa 8). |
+| Partes afectadas | `backend/routers/{services,scheduling,service_checkout}.py`, `backend/main.py`, `backend/tests/{test_services_appointments,test_operations,test_revision_tecnica}.py`, `src/app/pages/services/`, `src/app/components/{ProfessionalScheduleDialog,ServiceCheckoutDialog,AppointmentMoveHandle,PaymentFields}.tsx`, `src/app/routes.tsx` y documentación. |
+| Validación humana | |
+| Limitaciones | `test_sales_api.py` (necesita la plataforma, etapa 11) y `test_edit_catalogs.py` (necesita el hotel, etapa 9) no se traen todavía. |
+| Responsabilidad | Frank Junior Benítez Mosquera (backend y portado); Miguel Ángel Castilla Bedoya (pantallas) |
