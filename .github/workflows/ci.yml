@@ -43,6 +43,12 @@ jobs:
       - name: Build (Vite)
         run: npm run build
 
+      # Pruebas de permisos y métricas de ventas que compilan el código TS con typescript.
+      - name: Pruebas de permisos y métricas
+        run: |
+          node scripts/test_permissions.cjs
+          node scripts/test_sale_metrics.cjs
+
       # Bloquea solo vulnerabilidades críticas en dependencias de producción.
       # Las altas y moderadas conocidas están registradas en docs/pendientes.md (PEN-09).
       - name: Auditoría npm (bloqueante, producción, críticas)

@@ -10,7 +10,7 @@
 
 | Etapa | Contenido | Abre / Revisa |
 |---|---|---|
-| 11 | Plataforma: panel del SUPERADMIN, soporte, prueba de integración completa y datos de demostración | Fabián / Frank |
+| 11 | Plataforma: panel del SUPERADMIN, soporte, prueba de integración completa y datos de demostración | Fabián / Frank (parte 1 en curso: rama `feat/plataforma`) |
 | 12 | Cierre: OpenAPI, README completo, ADR pendientes, 1.0.0 en el CHANGELOG, matriz de evidencias completa, mediciones de RNF, scripts de Windows y Linux, etiqueta `v1.0.0` | Frank / Miguel |
 
 **Épicas:** EP-01 (plataforma).
