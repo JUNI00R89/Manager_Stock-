@@ -76,6 +76,7 @@ const Recipes = lazy(() => import('./pages/restaurant/Recipes').then(module => (
 const SuspendedBusiness = lazy(() =>
   import('./pages/SuspendedBusiness').then(module => ({ default: module.SuspendedBusiness })),
 );
+const PlatformAdmin = lazy(() => import('./pages/PlatformAdmin').then(module => ({ default: module.PlatformAdmin })));
 const LandingPage = lazy(() => import('./pages/LandingPage').then(module => ({ default: module.LandingPage })));
 const Downloads = lazy(() => import('./pages/Downloads').then(module => ({ default: module.Downloads })));
 const HotelToday = lazy(() => import('./pages/hotel/Today').then(module => ({ default: module.HotelToday })));
@@ -262,6 +263,7 @@ export const router = createBrowserRouter([
     </BusinessSetupRoute>,
   ),
   appRoute('/suspended', protect(<SuspendedBusiness />)),
+  appRoute('/platform', protect(<PlatformAdmin />)),
   {
     // Ruta sin path: aporta el marco persistente y la protección compartida.
     element: protect(<AppShell />),

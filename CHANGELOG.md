@@ -9,6 +9,10 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 ## [Unreleased]
 
 ### Added
+- Plataforma (etapa 11, parte 1): API y pantalla de administración global
+  para el SUPERADMIN en `/platform` (resumen, negocios, suscripciones,
+  usuarios, soporte y auditoría con exportación a CSV); pruebas de permisos
+  y de métricas de ventas en la CI.
 - Hotel (etapa 9): pantalla «Hoy» con llegadas y salidas, calendario de
   disponibilidad para mover reservas, habitaciones, cuenta del huésped con
   consumos que descuentan inventario, abonos en caja, devoluciones, recibo

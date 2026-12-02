@@ -123,3 +123,14 @@ funciona; el dashboard muestra el aviso de PEN-14.
 | `test_services_appointments.py` | Horario del profesional al crear y editar; cobro único de la cita como venta |
 | `test_operations.py` | Cobro de servicios, disponibilidad y tiempo entre citas, reprogramación, caja, conteos revisados y restauración |
 | `test_revision_tecnica.py` | Hallazgos de seguridad #1, #2 y #3 del informe del 15/11/2026 |
+
+## Pruebas agregadas en la etapa 11, parte 1 (plataforma)
+
+| Archivo | Cubre |
+|---|---|
+| `scripts/test_permissions.cjs` | Rutas permitidas por tipo de negocio y módulos activos, roles personalizados y acciones de empleados |
+| `scripts/test_sale_metrics.cjs` | Total neto, ingresos y costo de ventas con devoluciones y descuentos; ventas anuladas; celdas CSV sin fórmulas |
+
+Se corren con `node scripts/test_permissions.cjs` y `node scripts/test_sale_metrics.cjs`
+(necesitan `npm ci`, porque compilan el código TypeScript con `typescript`). La CI las
+corre después del build.

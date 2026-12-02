@@ -17,7 +17,7 @@ Sprints: ver [`docs/sprints/`](sprints/README.md). Etapas:
 
 | Épica | Nombre | Etapas | Sprint | Estado |
 |---|---|---|---|---|
-| EP-01 | Cuenta y suscripción | 2, 4, 11 | R1, R5 | Parcial: cuenta y planes hechos; panel de la plataforma en la etapa 11 |
+| EP-01 | Cuenta y suscripción | 2, 4, 11 | R1, R5 | Parcial: cuenta y planes hechos; panel de la plataforma en revisión (`feat/plataforma`, etapa 11 parte 1) |
 | EP-02 | Configuración del negocio | 3 | R1 | Hecho |
 | EP-03 | Dashboard y notificaciones | 3, 6 | R1, R2 | En revisión: dashboard hecho; alertas en la etapa 6 |
 | EP-04 | Punto de venta (POS) | 6 | R2 | En revisión |
