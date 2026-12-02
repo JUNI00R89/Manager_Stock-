@@ -98,6 +98,14 @@ funciona; el dashboard muestra el aviso de PEN-14.
 | `test_inventory_locations.py` | Ubicaciones por defecto protegidas y stock negativo con permiso propio |
 | Frontend | `BarcodeScanner`, `ResetPasswordDialog`, `Account`, `Locations`, `productOptions`, `abonoReceipt`, `productLookup`, `salesSummary`, `themeWave`, `installedApp`, `desktopConnected` |
 
+## Pruebas agregadas en la etapa 8 (restaurante)
+
+| Archivo | Cubre |
+|---|---|
+| `test_checkout_regressions.py` | Cobro de pedidos: reintento, reversión, rollback, aislamiento entre negocios y unidades discretas |
+| `test_product_options.py` | Adicionales en pedidos y ventas: reglas, precio, ingredientes y foto de lo elegido |
+| Frontend | `restaurantOrdersService`, `orderCart`, `PaymentFields`, `DeliverPaymentDialog` |
+
 ## Pruebas agregadas en la etapa 9 (hotel)
 
 | Archivo | Cubre |

@@ -25,7 +25,7 @@ Sprints: ver [`docs/sprints/`](sprints/README.md). Etapas:
 | EP-06 | Productos y proveedores | 5, 7 | R2, R3 | Parcial: productos hechos; proveedores en la etapa 7 |
 | EP-07 | Traslados, conteo y sucursales | 7 | R3 | Pendiente |
 | EP-08 | Escáner de códigos | 6 | R2 | En revisión |
-| EP-09 | Restaurante | 8 | R3 | Pendiente |
+| EP-09 | Restaurante | 8 | R3 | En revisión (Firebase aplazado, PEN-32) |
 | EP-10 | Hotel | 9 | R4 | En revisión |
 | EP-11 | Bodega | 7 | R3 | Pendiente |
 | EP-12 | Servicios con citas | 10 | R4 | En revisión |
@@ -46,8 +46,8 @@ Sprints: ver [`docs/sprints/`](sprints/README.md). Etapas:
 | RF-09 | Gestión de proveedores | Should | EP-06 | 7 | R3 | — | — | Pendiente |
 | RF-10 | Traslados entre sucursales | Should | EP-07 | 7 | R3 | — | — | Pendiente |
 | RF-11 | Escáner por cámara y USB | Must | EP-08 | 6 | R2 | `feat/ventas-caja` | EV-023 | En revisión (PEN-22: librería desde CDN) |
-| RF-12 | Comandas de cocina | Should | EP-09 | 8 | R3 | — | — | Pendiente |
-| RF-13 | Gestión de mesas | Should | EP-09 | 8 | R3 | — | — | Pendiente |
+| RF-12 | Comandas de cocina | Should | EP-09 | 8 | R3 | `feat/restaurante` | EV-036, EV-038 | En revisión |
+| RF-13 | Gestión de mesas | Should | EP-09 | 8 | R3 | `feat/restaurante` | EV-036, EV-038 | En revisión |
 | RF-14 | Control de habitaciones | Should | EP-10 | 9 | R4 | `feat/hotel` | EV-039, EV-040, EV-041 | En revisión |
 | RF-15 | Limpieza de hotel | Could | EP-10 | 9 | R4 | `feat/hotel` | EV-040, EV-041 | En revisión |
 | RF-16 | Ubicaciones y lotes | Should | EP-11 | 7 | R3 | — | — | Pendiente |
