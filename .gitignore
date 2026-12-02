@@ -46,3 +46,6 @@ npm-debug.log*
 .idea/
 .DS_Store
 Thumbs.db
+
+# Lo genera scripts/seed_demo_data.py con las cuentas de demostración.
+docs/USUARIOS_DE_PRUEBA.md

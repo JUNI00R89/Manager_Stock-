@@ -126,3 +126,22 @@ funciona; el dashboard muestra el aviso de PEN-14.
 Se corren con `node scripts/test_permissions.cjs` y `node scripts/test_sale_metrics.cjs`
 (necesitan `npm ci`, porque compilan el código TypeScript con `typescript`). La CI las
 corre después del build.
+
+## Pruebas agregadas en la etapa 11, parte 2 (integración y demostración)
+
+| Archivo | Cubre |
+|---|---|
+| `test_sales_api.py` | Prueba de integración completa sobre una base temporal (ver EV-047) |
+| `test_edit_catalogs.py` | Edición de habitaciones, servicios, profesionales y proveedores, solo dentro del propio negocio |
+| `test_commerce_browser.py` | De navegador (Playwright): clientes, POS, carritos guardados y devoluciones; solo con `MANAGER_STOCK_E2E=1` (PEN-36) |
+
+Datos de demostración en una base de desarrollo:
+
+```
+python scripts/seed_demo_data.py --allow-demo-data --db backend/data/manager_stock_demo.db
+python scripts/seed_hotel_demo_data.py --allow-demo-data --db backend/data/manager_stock_demo.db
+python scripts/seed_fake_sales_products.py --allow-demo-data --db backend/data/manager_stock_demo.db
+```
+
+El primero escribe las cuentas en `docs/USUARIOS_DE_PRUEBA.md` (ignorado por git) y
+activa el plan Empresarial por un año en cada negocio demo que aún no tenga suscripción.
