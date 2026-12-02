@@ -143,5 +143,5 @@ python scripts/seed_hotel_demo_data.py --allow-demo-data --db backend/data/manag
 python scripts/seed_fake_sales_products.py --allow-demo-data --db backend/data/manager_stock_demo.db
 ```
 
-El primero escribe las cuentas en `docs/USUARIOS_DE_PRUEBA.md` (ignorado por git). Los
-negocios quedan sin plan hasta activarles uno (PEN-35).
+El primero escribe las cuentas en `docs/USUARIOS_DE_PRUEBA.md` (ignorado por git) y
+activa el plan Empresarial por un año en cada negocio demo que aún no tenga suscripción.

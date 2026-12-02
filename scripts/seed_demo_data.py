@@ -232,7 +232,10 @@ def main() -> int:
         os.environ["MANAGER_STOCK_DB"] = str(db_path)
 
     sys.path.insert(0, str(ROOT))
-    from backend.main import connection, hash_password  # noqa: PLC0415
+    from backend.main import connection, hash_password, prepare_database  # noqa: PLC0415
+
+    # Crea o migra el esquema igual que la app (incluye la tabla de suscripciones).
+    prepare_database()
 
     schema = (ROOT / "database" / "schema.sql").read_text(encoding="utf-8")
     businesses = [
@@ -302,6 +305,11 @@ def main() -> int:
             actual_business = conn.execute("SELECT name,business_type FROM businesses WHERE id=?", (biz["id"],)).fetchone()
             if actual_business["business_type"] != biz["db_type"]:
                 raise RuntimeError(f"El identificador {biz['id']} ya existe con otro tipo de negocio. No se sobrescribieron sus datos.")
+            # Oficial: sin plan gratis. Sin plan, el negocio demo quedaría en solo lectura (PEN-35);
+            # se le activa el plan Empresarial por un año solo si aún no tiene una suscripción.
+            demo_expires = (datetime.now(timezone.utc) + timedelta(days=365)).isoformat(timespec="seconds")
+            conn.execute("INSERT INTO business_subscriptions (business_id,plan_id,status,expires_at) VALUES (?, 'enterprise', 'active', ?) "
+                         "ON CONFLICT(business_id) DO NOTHING", (biz["id"], demo_expires))
 
             for account_role, account in (("owner", biz["owner"]), ("cashier", biz["employee"])):
                 email, full_name, password = account
@@ -378,6 +386,8 @@ def main() -> int:
         content.append(f"| {biz['name']} | PROPIETARIO | `{biz['owner'][0]}` | `{biz['owner'][2]}` |")
         content.append(f"| {biz['name']} | EMPLEADO (cajero de prueba) | `{biz['employee'][0]}` | `{biz['employee'][2]}` |")
     content += [
+        "",
+        "Cada negocio de demostración recibe el plan Empresarial por un año si aún no tenía una suscripción.",
         "",
         "Si una cuenta ya existía, el seed conserva su contraseña actual; en ese caso, la contraseña de la tabla solo corresponde a la creación inicial. Cambia todas las contraseñas si los datos salen del entorno local.",
         "",

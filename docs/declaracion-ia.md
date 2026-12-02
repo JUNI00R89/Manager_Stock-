@@ -169,9 +169,9 @@ autor (ver `CONTRIBUTING.md`).
 
 | Campo | Contenido |
 |---|---|
-| Uso realizado | Copia de `test_sales_api.py`, `test_edit_catalogs.py`, `test_commerce_browser.py` y tres scripts de datos de demostración; adaptación de las dos primeras pruebas a «sin plan gratis» (plan «Sin plan» en solo lectura y activación de un plan antes de operar); revisión de los scripts (bloqueo en producción, sin URLs ni datos reales); ejecución de los scripts en una base temporal, donde se encontró que los negocios de demostración quedan sin plan (PEN-35); documentación. |
+| Uso realizado | Copia de `test_sales_api.py`, `test_edit_catalogs.py`, `test_commerce_browser.py` y tres scripts de datos de demostración; adaptación de las dos primeras pruebas a «sin plan gratis» (plan «Sin plan» en solo lectura y activación de un plan antes de operar); revisión de los scripts (bloqueo en producción, sin URLs ni datos reales); ejecución de los scripts en una base temporal, donde se encontró que los negocios de demostración quedaban sin plan; con aprobación del responsable, el seed prepara la base y les activa un plan (PEN-35, cerrado); documentación. |
 | Autoría | Frank Junior Benítez Mosquera. |
 | Partes afectadas | `backend/tests/{test_sales_api,test_edit_catalogs,test_commerce_browser}.py`, `scripts/{seed_demo_data,seed_hotel_demo_data,seed_fake_sales_products}.py`, `.gitignore` y documentación. |
 | Validación humana | |
-| Limitaciones | PEN-35 (demostración en solo lectura) y PEN-36 (pruebas de navegador sin plan). |
+| Limitaciones | PEN-36 (pruebas de navegador sin plan). |
 | Responsabilidad | Frank Junior Benítez Mosquera |
