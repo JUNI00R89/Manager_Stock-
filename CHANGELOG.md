@@ -9,6 +9,9 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 ## [Unreleased]
 
 ### Added
+- Plataforma (etapa 11, parte 2): prueba de integración completa, prueba de
+  edición de catálogos, prueba de navegador del comercio y scripts de datos de
+  demostración por tipo de negocio.
 - Plataforma (etapa 11, parte 1): API y pantalla de administración global
   para el SUPERADMIN en `/platform` (resumen, negocios, suscripciones,
   usuarios, soporte y auditoría con exportación a CSV); pruebas de permisos

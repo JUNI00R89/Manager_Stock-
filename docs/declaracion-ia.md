@@ -175,3 +175,14 @@ autor (ver `CONTRIBUTING.md`).
 | Validación humana | |
 | Limitaciones | La prueba de integración completa, `test_edit_catalogs.py`, la prueba de navegador del comercio y los datos de demostración quedan para la parte 2 (PEN-34). |
 | Responsabilidad | Frank Junior Benítez Mosquera (backend y pruebas); Miguel Ángel Castilla Bedoya (pantalla) |
+
+### Etapa 11, parte 2 — `feat/plataforma-integracion`
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Copia de `test_sales_api.py`, `test_edit_catalogs.py`, `test_commerce_browser.py` y tres scripts de datos de demostración; adaptación de las dos primeras pruebas a «sin plan gratis» (plan «Sin plan» en solo lectura y activación de un plan antes de operar); revisión de los scripts (bloqueo en producción, sin URLs ni datos reales); ejecución de los scripts en una base temporal, donde se encontró que los negocios de demostración quedaban sin plan; con aprobación del responsable, el seed prepara la base y les activa un plan (PEN-35, cerrado); documentación. |
+| Autoría | Frank Junior Benítez Mosquera. |
+| Partes afectadas | `backend/tests/{test_sales_api,test_edit_catalogs,test_commerce_browser}.py`, `scripts/{seed_demo_data,seed_hotel_demo_data,seed_fake_sales_products}.py`, `.gitignore` y documentación. |
+| Validación humana | |
+| Limitaciones | PEN-36 (pruebas de navegador sin plan). |
+| Responsabilidad | Frank Junior Benítez Mosquera |
