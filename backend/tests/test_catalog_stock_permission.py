@@ -8,21 +8,19 @@ prueba ventas y citas (etapas 6 y 10).
 from __future__ import annotations
 
 import os
-import sqlite3
 import sys
 import tempfile
-from contextlib import closing
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 TEMP = tempfile.TemporaryDirectory(prefix="manager-stock-catalog-stock-")
-DB = Path(TEMP.name) / "manager_stock_test.db"
-os.environ["MANAGER_STOCK_DB"] = str(DB)
+os.environ["MANAGER_STOCK_DB"] = str(Path(TEMP.name) / "manager_stock_test.db")
 sys.path.insert(0, str(ROOT))
 
 from fastapi.testclient import TestClient  # noqa: E402
 
 from backend.core import rate_limit  # noqa: E402
+from backend.core.db import connection  # noqa: E402
 from backend.main import app  # noqa: E402
 from backend.tests.plan_support import activate_all_plans  # noqa: E402
 
@@ -37,7 +35,7 @@ def login(client: TestClient, email: str) -> dict:
 
 
 def movements(product_id: str) -> int:
-    with closing(sqlite3.connect(DB)) as conn:
+    with connection() as conn:
         return conn.execute("SELECT count(*) FROM inventory_movements WHERE product_id=?", (product_id,)).fetchone()[0]
 
 
@@ -48,9 +46,9 @@ def run() -> None:
         activate_all_plans()
         assert client.put("/api/business/config", headers=owner, json=CONFIG).status_code == 200
         business_id = client.get("/api/auth/me", headers=owner).json()["businessId"]
-        with closing(sqlite3.connect(DB)) as conn:
-            conn.execute("INSERT OR REPLACE INTO business_subscriptions (business_id,plan_id,status) VALUES (?,'business','active')", (business_id,))
-            conn.commit()
+        with connection() as conn:
+            conn.execute("INSERT INTO business_subscriptions (business_id,plan_id,status) VALUES (?,'business','active') "
+                         "ON CONFLICT(business_id) DO UPDATE SET plan_id=excluded.plan_id, status=excluded.status", (business_id,))
 
         role = client.post("/api/custom-roles", headers=owner, json={"name": "Editor", "permissions": ["catalog.view", "catalog.edit"]}).json()
         created = client.post("/api/users", headers=owner, json={"name": "Editor", "email": "editor@catalogo.local", "password": PASSWORD, "customRoleId": role["id"]})

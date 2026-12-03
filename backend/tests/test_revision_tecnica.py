@@ -2,10 +2,8 @@
 from __future__ import annotations
 
 import os
-import sqlite3
 import sys
 import tempfile
-from contextlib import closing
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -19,6 +17,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from backend.main import app  # noqa: E402
 from backend.tests.plan_support import activate_all_plans  # noqa: E402  sin plan gratis (PEN-30)
+from backend.core.db import connection  # noqa: E402
 
 PASSWORD = "PruebaSegura123!"
 CONFIG = {"type": "services", "name": "Negocio Revisión", "currency": "COP", "taxRate": 0,
@@ -38,7 +37,7 @@ def staff(client: TestClient, owner: dict, email: str, permissions: list[str]) -
 
 
 def movements(product_id: str) -> int:
-    with closing(sqlite3.connect(DB)) as conn:
+    with connection() as conn:
         return conn.execute("SELECT count(*) FROM inventory_movements WHERE product_id=?", (product_id,)).fetchone()[0]
 
 
@@ -48,10 +47,10 @@ def run() -> None:
         activate_all_plans()
         assert client.put("/api/business/config", headers=owner, json=CONFIG).status_code == 200
         business_id = client.get("/api/auth/me", headers=owner).json()["businessId"]
-        with closing(sqlite3.connect(DB)) as conn:
+        with connection() as conn:
             # En el oficial los roles personalizados empiezan en el plan Negocio (Mercado Pago, PEN-30).
-            conn.execute("INSERT OR REPLACE INTO business_subscriptions (business_id,plan_id,status) VALUES (?,'business','active')", (business_id,))
-            conn.commit()
+            conn.execute("INSERT INTO business_subscriptions (business_id,plan_id,status) VALUES (?,'business','active') "
+                         "ON CONFLICT(business_id) DO UPDATE SET plan_id=excluded.plan_id, status=excluded.status", (business_id,))
         editor = staff(client, owner, "editor@revision.local", ["catalog.view", "catalog.edit"])
         seller = staff(client, owner, "vendedor@revision.local", ["sales.view", "sales.create", "cash.view", "cash.manage"])
         seller_session = client.post("/api/cash/sessions", headers=seller, json={"openingAmount": 0}).json()["id"]
@@ -77,7 +76,7 @@ def run() -> None:
         charge = {"idempotencyKey": "rev-cita-0001", "items": [], "appointmentIds": [cita["id"]], "customer": "Ana", "paymentMethod": "card"}
         denied = client.post("/api/sales", headers=seller, json={**charge, "cashSessionId": seller_session})  # has cash, lacks services.manage
         assert denied.status_code == 403, denied.text
-        with closing(sqlite3.connect(DB)) as conn:
+        with connection() as conn:
             assert conn.execute("SELECT sale_id FROM service_appointments WHERE id=?", (cita["id"],)).fetchone()[0] is None
         assert client.post("/api/sales", headers=owner, json={**charge, "idempotencyKey": "rev-cita-0002"}).status_code == 201
 
