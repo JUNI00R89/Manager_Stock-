@@ -24,7 +24,6 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Badge } from '../components/ui/badge';
 import { dataService } from '../services/dataService';
-import { isDesktopMode } from '../services/desktop';
 import { useBusiness } from '../context/BusinessContext';
 import { useAuth } from '../context/AuthContext';
 import { canAccessPath } from '../security/permissions';
@@ -67,7 +66,7 @@ export function Products() {
   const [importOpen, setImportOpen] = useState(false);
   const importAllowed = usePlanFeatures().has('product_import');
   const [optionsOpen, setOptionsOpen] = useState(false);
-  const canManageOptions = isFoodBusiness && canEditProduct && !isDesktopMode();
+  const canManageOptions = isFoodBusiness && canEditProduct;
 
   const load = async () => {
     try {
