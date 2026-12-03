@@ -2,7 +2,7 @@
 
 | Campo | Contenido |
 |---|---|
-| Estado | Aceptado |
+| Estado | Reemplazado parcialmente por [ADR-005](ADR-005-web-android-postgresql.md) (en producción la base es PostgreSQL; SQLite queda para desarrollo y pruebas) |
 | Fecha | 2026-11-13 |
 | Responsable | Frank Junior Benítez Mosquera |
 
