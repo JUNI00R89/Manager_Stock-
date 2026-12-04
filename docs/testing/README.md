@@ -114,7 +114,7 @@ funciona; el dashboard muestra el aviso de PEN-14.
 | `test_hotel_payments.py` | Abonos parciales, medios de pago, caja, recibo inmutable y permisos |
 | `test_hotel_schedule_refunds.py` | Mover reservas, cruces, reservas y devoluciones concurrentes, ingresos y zona horaria |
 | `test_restaurant_hotel_regressions.py` | Pedidos compartidos, transiciones en conflicto, limpieza persistida |
-| `test_hotel_browser.py`, `test_hotel_local_browser.py` | De navegador (Playwright); solo con `MANAGER_STOCK_E2E=1` |
+| `test_hotel_browser.py` | De navegador (Playwright); solo con `MANAGER_STOCK_E2E=1` (`test_hotel_local_browser.py` se retiró con el modo escritorio) |
 
 ## Pruebas agregadas en la etapa 10 (servicios y citas)
 
@@ -153,3 +153,23 @@ python scripts/seed_fake_sales_products.py --allow-demo-data --db backend/data/m
 
 El primero escribe las cuentas en `docs/USUARIOS_DE_PRUEBA.md` (ignorado por git) y
 activa el plan Empresarial por un año en cada negocio demo que aún no tenga suscripción.
+
+## Pruebas agregadas en la Sincronización 3
+
+| Archivo | Cubre |
+|---|---|
+| `test_registro_sesion.py` | Contraseñas seguras al registrar y cambiar, cuentas antiguas que siguen entrando, términos, sesión de 12 h o 30 días y renovación con el uso |
+| `test_offline_sales.py` | Ventas hechas sin conexión: hora real, sin duplicarse, stock negativo marcado; fiado, tarjeta y sin caja esperan a tener internet |
+| `test_postgres_compat.py` | Traducción del SQL de SQLite a PostgreSQL |
+| `passwordRules.test.ts`, `Register.test.tsx`, `SessionGuards.test.tsx` | Requisitos de contraseña, registro con términos y aviso antes del cierre de sesión |
+| `offlineSales.test.ts`, `WelcomeTour.test.tsx` | Cola de ventas sin conexión y tutorial de bienvenida |
+
+Para correr el backend sobre PostgreSQL (una base nueva por prueba; la CI lo
+hace con PostgreSQL 17):
+
+```
+$env:MANAGER_STOCK_TEST_POSTGRES = "postgresql://usuario:clave@localhost:5432"
+.venv\Scripts\python.exe -m pytest -q
+```
+
+Tras agregar una migración: `python scripts/generate_postgres_schema.py`.

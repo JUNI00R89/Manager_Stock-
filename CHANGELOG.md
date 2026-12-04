@@ -9,6 +9,13 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 ## [Unreleased]
 
 ### Added
+- Sincronización 3 con el prototipo: contraseñas seguras, sesión que se
+  renueva con el uso, «mantener sesión iniciada» (30 días), aceptación de los
+  Términos y la Política de datos (páginas `/terminos` y `/privacidad`,
+  migración 016); PostgreSQL en producción con SQLite para desarrollo y
+  pruebas (ADR-005); ventas del POS sin conexión que se envían al volver
+  internet; tutorial de bienvenida; punto de conexión verde/rojo; escáner con
+  ZXing incluido en la app; «Suscripción» en el menú del propietario.
 - Plataforma (etapa 11, parte 2): prueba de integración completa, prueba de
   edición de catálogos, prueba de navegador del comercio y scripts de datos de
   demostración por tipo de negocio.
@@ -70,6 +77,8 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 - react-router 7.18.7 corrige sus vulnerabilidades altas (PEN-09 parcial).
 
 ### Removed
+- Modo escritorio sin conexión (`desktop.ts` y sus pruebas): la app trabaja
+  siempre contra el servidor (cierra PEN-16).
 - Plan Gratis. Un negocio sin plan vigente queda en solo lectura; el plan
   Emprendedor incluye 1 mes de prueba gratis (una vez por negocio y por pagador).
 

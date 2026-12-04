@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import base64
 import os
-import sqlite3
 import sys
 import tempfile
 from io import BytesIO
@@ -20,6 +19,7 @@ from openpyxl import Workbook  # noqa: E402
 
 from backend.main import app  # noqa: E402
 from backend.tests.plan_support import activate_all_plans  # noqa: E402
+from backend.core.db import connection  # noqa: E402
 from backend.services.product_import import read_rows  # noqa: E402
 
 RETAIL = {"type": "retail", "name": "Tienda Import", "currency": "COP", "taxRate": 0,
@@ -50,13 +50,8 @@ def business_id(client: TestClient, headers: dict) -> str:
 
 
 def sql(query: str, params: tuple = ()) -> list:
-    conn = sqlite3.connect(DB)
-    try:
-        rows = conn.execute(query, params).fetchall()
-        conn.commit()
-        return rows
-    finally:
-        conn.close()  # Windows cannot delete the temp DB while a connection is open
+    with connection() as conn:
+        return conn.execute(query, params).fetchall()
 
 
 def run() -> None:
@@ -142,13 +137,9 @@ def run() -> None:
         bid = business_id(client, h)
         sql("UPDATE business_subscriptions SET plan_id='business' WHERE business_id=?", (bid,))
         active = sql("SELECT count(*) FROM products WHERE business_id=? AND active=1", (bid,))[0][0]
-        conn = sqlite3.connect(DB)
-        try:
+        with connection() as conn:
             conn.executemany("INSERT INTO products (id,business_id,name,sku,category,price,cost,stock,min_stock) VALUES (?,?,?,?,?,?,?,?,?)",
                              [(f"PRD-FILL{i:04d}", bid, f"Relleno {i}", f"FILL{i}", "Bebidas", 1, 0, 0, 0) for i in range(4998 - active)])
-            conn.commit()
-        finally:
-            conn.close()
         limited = client.post("/api/products/import", headers=h, json=xlsx_body([["L1", "LIM1", "Bebidas", 1, 0], ["L2", "LIM2", "Bebidas", 1, 0], ["L3", "LIM3", "Bebidas", 1, 0]])).json()
         assert limited["created"] == 2 and len(limited["errors"]) == 1 and "plan" in limited["errors"][0]["message"].lower(), limited
 

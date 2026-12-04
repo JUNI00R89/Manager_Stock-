@@ -36,7 +36,7 @@ def _iso(value: datetime) -> str:
 def _row(conn: sqlite3.Connection, business_id: str) -> sqlite3.Row:
     row = conn.execute("SELECT * FROM business_subscriptions WHERE business_id=?", (business_id,)).fetchone()
     if not row:
-        conn.execute("INSERT OR IGNORE INTO business_subscriptions (business_id,plan_id,status) VALUES (?, ?, 'active')", (business_id, NO_PLAN_ID))
+        conn.execute("INSERT INTO business_subscriptions (business_id,plan_id,status) VALUES (?, ?, 'active') ON CONFLICT DO NOTHING", (business_id, NO_PLAN_ID))
         row = conn.execute("SELECT * FROM business_subscriptions WHERE business_id=?", (business_id,)).fetchone()
     return row
 
