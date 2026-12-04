@@ -102,7 +102,7 @@ recargar, el acceso volvía al rol base.
 
 | Falencia | Estado en el repositorio oficial |
 |---|---|
-| Lógica de negocio duplicada entre la API y el modo escritorio (origen de los hallazgos 5 y 6) | Abierta; ligada a PEN-16 (decisión sobre el modo escritorio) |
+| Lógica de negocio duplicada entre la API y el modo escritorio (origen de los hallazgos 5 y 6) | Cerrada: el modo escritorio se retiró en la Sincronización 3 (PEN-16) |
 | Reglas distintas para el cobro individual y plural de citas en el mismo endpoint | Etapa 10: ambos caminos comprueban permisos, módulo y turno; lo prueba `test_revision_tecnica.py` (EV-043) |
 | El build de Vite no comprueba tipos | Cerrada: script `npm run typecheck` y paso en el CI (sincronización) |
 | Documentación con estados antiguos y nuevos mezclados | El repositorio oficial documenta el estado por etapa (`docs/plan-etapas.md`) |

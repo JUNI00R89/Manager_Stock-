@@ -85,3 +85,13 @@ docker run -p 8000:8000 -v manager-stock-data:/data manager-stock
 ```
 
 Abre `http://localhost:8000`.
+
+## PostgreSQL (ADR-005)
+
+La API también funciona con PostgreSQL: define `MANAGER_STOCK_DATABASE_URL`
+con la cadena de conexión del proveedor (por ejemplo, la base PostgreSQL de
+Railway). La base debe existir y estar vacía la primera vez: la API crea el
+esquema (`database/postgres/schema.sql`) y aplica las migraciones al arrancar.
+Con PostgreSQL las copias de seguridad las hace el proveedor; el volumen `/data`
+sigue guardando las fotos de los productos. Esta guía y el `Dockerfile` siguen
+usando SQLite por defecto hasta elegir el proveedor (PEN-39).

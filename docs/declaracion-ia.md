@@ -186,3 +186,14 @@ autor (ver `CONTRIBUTING.md`).
 | Validación humana | |
 | Limitaciones | PEN-36 (pruebas de navegador sin plan). |
 | Responsabilidad | Frank Junior Benítez Mosquera |
+
+### Sincronización 3 — `chore/sincronizar-prototipo-3`
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Revisión de los PR #32 a #40 del prototipo; aplicación commit por commit conservando autor y fecha; resolución de conflictos en `middleware.py` (sesión que se renueva junto con Mercado Pago y planes), `routes.tsx`, `dataService.ts`, `subscriptions.py`, `Layout.tsx`, `SessionGuards.tsx`, la CI y tres pruebas; renumeración de la migración de sesión a 016; adaptación de pruebas a «sin plan gratis» y a PostgreSQL; regeneración del esquema de PostgreSQL desde el oficial; ADR-005; documentación. |
+| Autoría | Frank Junior Benítez Mosquera; el menú de Suscripción es de Miguel Ángel Castilla Bedoya (commit con su autoría). El commit de cuentas figura en el prototipo con autor «Claude»: se escribió con asistencia de IA en una sesión de Frank y aquí queda a su nombre, con el uso de IA declarado en este archivo. |
+| Partes afectadas | Backend: `core/{middleware,security,db,config,pg}.py`, `main.py`, `migrations.py`, `routers/{auth,business,platform,sales,commerce,orders,suppliers,inventory_reports}.py`, `services/{subscriptions,inventory}.py`, `schemas.py`, migración 016, `database/postgres/schema.sql`, `scripts/generate_postgres_schema.py`, `scripts/seed_demo_data.py` y pruebas. Frontend: cuentas, sesión, términos, POS sin conexión, tutorial, apariencia, escáner y retiro de `desktop.ts`. CI y documentación. |
+| Validación humana | |
+| Limitaciones | PEN-37 a PEN-40. |
+| Responsabilidad | Frank Junior Benítez Mosquera |

@@ -62,7 +62,7 @@ Se reparten en las etapas que ya existen:
 | Tema | Etapa afectada | Estado |
 |---|---|---|
 | Importar Excel y SKU automático estaban en ramas sin mezclar del prototipo | 5 | Resuelta: se mezclaron en el prototipo (PR #12); se portan desde `main` |
-| Modo escritorio en `dataService.ts`, `Layout.tsx` y `Login.tsx`: retirarlo o portarlo sin el seed | 3 | Aplazada: `desktop.ts` se porta sin cambios y sin el seed (PEN-16) |
+| Modo escritorio en `dataService.ts`, `Layout.tsx` y `Login.tsx`: retirarlo o portarlo sin el seed | 3 | Resuelta: se retiró en la Sincronización 3 (cierra PEN-16) |
 | `Dashboard` depende de productos, ventas y hotel: portarlo en la etapa 3 o en la 6 | 3, 6 | Decidida: etapa 3 (PEN-14) |
 | Página `/design-preview` | 3 | Decidida: no se porta |
 | Lockfile de Python (PEN-01) | 1 | Por decidir |
@@ -96,6 +96,23 @@ a 7). Abre Frank, revisa Fabián (backend, seguridad y CI). Restaurante,
 hotel y servicios reciben sus cambios en sus propias etapas; Android, el
 escritorio conectado y el despliegue del prototipo quedan por decidir
 (PEN-29).
+
+## Sincronización 3 con el prototipo (03/12/2026)
+
+Rama `chore/sincronizar-prototipo-3`, sobre `main` después del restaurante
+(#18): trae los PR #32 a #40 del prototipo, commit por commit y con su autor.
+
+| Cambio | Autor en el prototipo | Ajuste en el oficial |
+|---|---|---|
+| «Suscripción» en el menú del propietario | Miguel | Ninguno |
+| Escáner con ZXing incluido en la app | Frank | En el lockfile solo entran los paquetes de ZXing |
+| Contraseñas seguras, sesión que se renueva, «mantener sesión» y términos | Frank (con IA) | Migración renumerada a **016**; la prueba activa un plan |
+| Retiro del modo escritorio | Frank | Cierra PEN-16; README y `package.json` del oficial no cambian |
+| PostgreSQL en producción (ADR-005) | Frank | Esquema generado desde el oficial (Mercado Pago, 016); trabajo nuevo en la CI |
+| POS sin conexión, configuración guardada, tutorial, comprobante, punto de conexión, paletas | Frank | Sin conflictos de fondo (PEN-37) |
+
+No se traen la web sin internet (`feat/web-sin-internet`, sin mezclar en el
+prototipo) ni el mesero móvil (solo especificación).
 
 ## Sprints y requisitos
 
