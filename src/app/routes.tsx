@@ -3,7 +3,7 @@ const Account = lazy(() => import('./pages/Account').then(module => ({ default: 
 import { createBrowserRouter, Navigate, useLocation, useNavigate, useRouteError } from 'react-router';
 import { useAuth } from './context/AuthContext';
 import { useBusiness } from './context/BusinessContext';
-import { canAccessPath } from './security/permissions';
+import { canAccessPath, rolePermissions } from './security/permissions';
 import { isInstalledApp } from './services/installedApp';
 import { homeAfterSetup } from './utils/chosenPlan';
 const Login = lazy(() => import('./pages/Login').then(module => ({ default: module.Login })));
@@ -151,8 +151,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   if (location.pathname === '/suspended')
     return <Navigate to={isConfigured ? '/dashboard' : '/business-setup'} replace />;
   if (location.pathname !== '/business-setup' && !isConfigured) return <Navigate to="/business-setup" replace />;
-  if (!canAccessPath(location.pathname, user.role, config, user.customRoleId ? (user.permissions ?? []) : undefined))
-    return <AccessDenied />;
+  if (!canAccessPath(location.pathname, user.role, config, rolePermissions(user))) return <AccessDenied />;
   return <>{children}</>;
 }
 
