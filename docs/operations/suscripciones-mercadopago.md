@@ -163,7 +163,7 @@ en `GET /api/platform/subscriptions/unlinked`; SUPERADMIN las asocia con
 | **Cancelar renovación** | Se cancela en Mercado Pago y conserva el plan (o la prueba) hasta la fecha pagada, sin días de gracia. Si Mercado Pago no responde, la app lo dice y reintenta cada 15 minutos. |
 | **Activar renovación automática** con un mes ya pagado | No se cobra hoy: el primer cobro es al terminar lo pagado. |
 | Pago sin terminar | **Terminar pago**, **Anular** o **Descartar solicitud**. Mientras se confirma un cobro no se puede abrir otro. |
-| Cambio de plan | Empieza al aprobarse el pago; los días del plan anterior no se trasladan. |
+| Cambio de plan | El plan nuevo rige al aprobarse el pago y los días ya pagados del anterior se suman: 15 días que quedaban + el mes nuevo. Hasta 31 días pasan uno a uno; los meses adelantados que excedan pasan según su valor. El mes gratis no se suma. Con tarjeta, el cobro sigue cada mes en la fecha del cambio y los días de más quedan al final. |
 | **Pedir reembolso** | Lo pide el propietario y lo aprueba o rechaza SUPERADMIN en `/platform` → Suscripciones. Es por el valor total. |
 | Reembolso o contracargo confirmado | Si ese mes está vigente se quita, y se detienen los cobros automáticos. Un mes ya usado no quita tiempo. Un reembolso parcial hecho en el panel de Mercado Pago solo se registra. |
 | Cobro de una suscripción ya cancelada | No cambia el plan y aparece en **Pagos por revisar** para reembolsarlo. |
@@ -171,8 +171,9 @@ en `GET /api/platform/subscriptions/unlinked`; SUPERADMIN las asocia con
 
 Cada 15 minutos la API concilia con Mercado Pago por si se perdió un aviso.
 
-**Webhooks:** además de los eventos de la sección 3, marca **Pagos** y
-**Contracargos** (`topic_chargebacks_wh`).
+**Webhooks:** además de los eventos de la sección 3, marca **Pagos**,
+**Order (Mercado Pago)** y **Contracargos** (`topic_chargebacks_wh`). Los pagos de un mes usan la API de
+Orders; los cobros de suscripciones siguen llegando como pagos.
 
 **Correos (opcional):** con `MANAGER_STOCK_SMTP_HOST`, `_PORT`, `_USER`,
 `_PASSWORD` y `_FROM` se avisa por correo del pago aprobado o rechazado, inicio y
@@ -194,7 +195,7 @@ variables los avisos salen solo en la app.
 | Inyección de rutas / SSRF | Ids validados con lista blanca `[A-Za-z0-9_-]{1,64}`; host de la API fijo; sin seguir redirecciones; timeout de 10 s. |
 | Abuso por volumen | Límite de 120 webhooks/min por IP, 10 confirmaciones/h por negocio y cuerpo máximo de 16 KB. |
 | Monto manipulado en la pasarela propia | El backend fija `transaction_amount` con el precio del plan; el formulario solo aporta token, medio de pago y datos del pagador (lista blanca de campos). |
-| Pago doble por reintento | `X-Idempotency-Key` = id del intento de pago en cada `POST /v1/payments`. |
+| Pago doble por reintento | `X-Idempotency-Key` = id del intento de pago en cada `POST /v1/orders`. |
 | Robo de datos de tarjeta | La tarjeta se escribe en marcos de Mercado Pago (SDK cargado desde `sdk.mercadopago.com`); Manager Stock nunca la recibe. |
 | Fuga de secretos | Token y secreto solo en variables de entorno del backend; nunca en respuestas, logs ni frontend. |
 | Saltarse el plan desde el navegador | El middleware valida plan y funciones en cada petición (`402`); ocultar botones es solo presentación. |

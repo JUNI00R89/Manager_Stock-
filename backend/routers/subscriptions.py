@@ -337,8 +337,7 @@ class PaymentFormData(BaseModel):
     """Solo los campos que entrega el Payment Brick; el monto NO se acepta del navegador."""
     payment_method_id: str = Field(min_length=2, max_length=40, pattern=r"^[a-z0-9_]+$")
     token: str | None = Field(default=None, min_length=8, max_length=64, pattern=r"^[A-Za-z0-9]+$")
-    issuer_id: str | None = Field(default=None, max_length=20, pattern=r"^[0-9]*$")
-    installments: int | None = Field(default=None, ge=1, le=36)
+    payment_type: Literal["credit_card", "debit_card", "prepaid_card", "bank_transfer", "ticket"]
     payer: PaymentPayer
     financial_institution: str | None = Field(default=None, max_length=20, pattern=r"^[0-9A-Za-z]+$")
 
@@ -354,23 +353,21 @@ def pay_one_month(payload: OneTimePaymentPayload, request: Request):
     plan, business_id, intent_id, _, _ = _start_own_checkout(payload.planId, "payment")
     form = payload.formData
     payer = form.payer.model_dump(exclude_none=True, mode="json")
+    if "federal_unit" in payer.get("address", {}):
+        payer["address"]["state"] = payer["address"].pop("federal_unit")
+    amount = str(plan["priceCOP"])
+    method: dict = {"id": form.payment_method_id, "type": form.payment_type}
     body: dict = {
-        "transaction_amount": plan["priceCOP"],
-        "description": f"Manager Stock · Plan {plan['name']} (1 mes)",
-        "payment_method_id": form.payment_method_id,
-        "external_reference": intent_id,
-        "statement_descriptor": "MANAGERSTOCK",
-        "payer": payer,
-        "callback_url": f"{config.PUBLIC_APP_URL}/subscription?pago=pendiente",
-        "additional_info": {"ip_address": client_ip(request)},
+        "type": "online", "processing_mode": "automatic", "external_reference": intent_id, "total_amount": amount,
+        "description": f"Manager Stock · Plan {plan['name']} (1 mes)", "payer": payer,
+        "transactions": {"payments": [{"amount": amount, "payment_method": method}]},
     }
     if form.token:
-        body["token"] = form.token
-        body["installments"] = form.installments or 1
-    if form.issuer_id:
-        body["issuer_id"] = form.issuer_id
-    if form.financial_institution:
-        body["transaction_details"] = {"financial_institution": form.financial_institution}
+        method.update(token=form.token, installments=1, statement_descriptor="MANAGERSTOCK")
+    if form.financial_institution:  # PSE
+        method["financial_institution"] = form.financial_institution
+        body["config"] = {"online": {"callback_url": f"{config.PUBLIC_APP_URL}/subscription?pago=pendiente"}}
+        body["additional_info"] = {"payer.ip_address": client_ip(request)}
     try:
         payment = mp.create_payment(body, idempotency_key=intent_id)
     except mp.MercadoPagoRejected as exc:
@@ -399,15 +396,12 @@ def pay_one_month(payload: OneTimePaymentPayload, request: Request):
 
 
 REJECTION_MESSAGES = {
-    "cc_rejected_insufficient_amount": "La tarjeta no tiene cupo o saldo suficiente. Intenta con otra o paga por PSE.",
-    "cc_rejected_bad_filled_security_code": "El código de seguridad (CVV) no es correcto.",
-    "cc_rejected_bad_filled_date": "La fecha de vencimiento no es correcta.",
-    "cc_rejected_bad_filled_card_number": "El número de la tarjeta no es correcto.",
-    "cc_rejected_bad_filled_other": "Algún dato de la tarjeta no es correcto. Revísalo e intenta de nuevo.",
-    "cc_rejected_call_for_authorize": "Tu banco pide que autorices este pago. Comunícate con él e intenta de nuevo.",
-    "cc_rejected_card_disabled": "La tarjeta no está activa. Comunícate con tu banco.",
-    "cc_rejected_duplicated_payment": "Ya hiciste un pago por este valor. Revisa tu historial antes de repetirlo.",
-    "cc_rejected_max_attempts": "Llegaste al límite de intentos con esta tarjeta. Usa otra o paga por PSE.",
+    "insufficient_amount": "La tarjeta no tiene cupo o saldo suficiente. Intenta con otra o paga por PSE.",
+    "bad_filled_card_data": "Algún dato de la tarjeta no es correcto. Revísalo e intenta de nuevo.",
+    "rejected_by_issuer": "Tu banco rechazó el pago. Comunícate con él o intenta con otro medio.",
+    "required_call_for_authorize": "Tu banco pide que autorices este pago. Comunícate con él e intenta de nuevo.",
+    "card_disabled": "La tarjeta no está activa. Comunícate con tu banco.",
+    "max_attempts_exceeded": "Llegaste al límite de intentos con esta tarjeta. Usa otra o paga por PSE.",
 }
 
 
@@ -590,16 +584,8 @@ async def mercadopago_webhook(request: Request):
             for payment_id in mp.chargeback_payments(data_id):
                 outcome = billing.refresh_payment(payment_id)
             outcome = {**outcome, "previousPreapproval": None}  # refresh_payment ya canceló la suscripción
-        elif topic == "payment":
-            payment = mp.get_payment(data_id)
-            with connection() as conn:
-                conn.execute("BEGIN IMMEDIATE")
-                try:
-                    outcome = sync_payment(conn, payment)
-                    conn.commit()
-                except BaseException:
-                    conn.rollback()
-                    raise
+        elif topic in {"payment", "order"}:
+            outcome = {**billing.refresh_payment(data_id), "previousPreapproval": None}  # idem
         else:
             _log_event(topic or "unknown", data_id, request_id, "ignored_topic")
             return {"received": True, "result": "ignored"}

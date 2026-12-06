@@ -296,12 +296,8 @@ export function Subscription() {
                     </p>
                   ) : subscription.inForce && subscription.expiresAt ? (
                     <p className="mt-1 text-sm font-medium text-foreground">
-                      {subscription.inGrace
-                        ? 'Venció'
-                        : subscription.mercadoPagoLinked
-                          ? 'Próximo cobro'
-                          : 'Vigente hasta'}{' '}
-                      el {formatDay(subscription.expiresAt)}
+                      {subscription.inGrace ? 'Venció' : 'Vigente hasta'} el {formatDay(subscription.expiresAt)}
+                      {subscription.nextChargeAt && ` · Próximo cobro el ${formatDay(subscription.nextChargeAt)}`}
                     </p>
                   ) : null}
                 </div>

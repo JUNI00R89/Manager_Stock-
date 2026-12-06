@@ -76,7 +76,11 @@ def refresh_preapproval(preapproval_id: str) -> list[dict]:
 
 def refresh_payment(payment_id: str) -> dict:
     payment = mp.get_payment(payment_id)
-    return finish(in_transaction(lambda conn: sync_payment(conn, payment)))
+    outcome = finish(in_transaction(lambda conn: sync_payment(conn, payment)))
+    if outcome["result"] == "order_payment":  # aviso del pago interno de una order: manda el estado de la order
+        for order in mp.search_orders(payment["external_reference"]):
+            outcome = finish(in_transaction(lambda conn, o=order: sync_payment(conn, o)))
+    return outcome
 
 
 def refresh_business(business_id: str) -> None:
@@ -97,7 +101,7 @@ def refresh_intent(intent_id: str) -> None:
     """Busca lo que quedó de un intento cuya respuesta se perdió (se cortó la conexión al pagar)."""
     for pre in mp.search_preapprovals(intent_id):
         finish(in_transaction(lambda conn, p=pre: sync_preapproval(conn, p)))
-    for payment in mp.search_payments(intent_id):
+    for payment in mp.search_orders(intent_id) + mp.search_payments(intent_id):
         finish(in_transaction(lambda conn, p=payment: sync_payment(conn, p)))
 
 
@@ -215,7 +219,7 @@ def cancel_pending_checkout(business_id: str) -> None:
         return _pending_payments(conn, business_id)
 
     if in_transaction(clear) and stuck:
-        raise HTTPException(409, "Tu banco todavía está procesando un pago y no se puede anular. Si se aprueba, se aplicará a tu plan.")
+        raise HTTPException(409, "Mercado Pago no permite anular ese pago ahora. Si no lo pagas, vence solo; si lo pagas, se aplica a tu plan.")
 
 
 def cancel_renewal(business_id: str) -> dict:
@@ -354,8 +358,8 @@ def reconcile_subscriptions() -> None:
             # Por cobrarse o vencidas hace poco, más las que esperan su primer cobro.
             to_check = conn.execute(
                 "SELECT p.preapproval_id FROM mp_preapprovals p JOIN business_subscriptions b ON b.business_id=p.business_id WHERE p.cancel_requested_at IS NULL "
-                "AND COALESCE(p.status,'')<>'cancelled' AND ((b.mp_preapproval_id=p.preapproval_id AND (b.expires_at IS NULL OR (b.expires_at<? AND b.expires_at>?))) "
-                "OR COALESCE(b.mp_preapproval_id,'')<>p.preapproval_id) ORDER BY COALESCE(p.checked_at,'') LIMIT ?", (soon, old, BATCH)).fetchall()
+                "AND COALESCE(p.status,'')<>'cancelled' AND ((b.mp_preapproval_id=p.preapproval_id AND (b.expires_at IS NULL OR p.next_charge_at<? OR (b.expires_at<? AND b.expires_at>?))) "
+                "OR COALESCE(b.mp_preapproval_id,'')<>p.preapproval_id) ORDER BY COALESCE(p.checked_at,'') LIMIT ?", (_iso(now), soon, old, BATCH)).fetchall()
             payments = conn.execute(f"SELECT payment_id FROM mp_payments WHERE (status IN ({marks}) OR refund_status='processing') AND created_at>? "
                                     "ORDER BY COALESCE(checked_at,'') LIMIT ?", (*PENDING_STATES, _iso(now - timedelta(days=200)), BATCH)).fetchall()
             # Canceladas hace poco: pudieron cobrarse segundos antes de cancelar.

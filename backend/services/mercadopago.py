@@ -15,6 +15,7 @@ import hashlib
 import hmac
 import logging
 import re
+from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 
 import httpx
@@ -149,7 +150,7 @@ def _error_cause(response: httpx.Response) -> str:
 
 
 def _request(method: str, path: str, *, params: dict | None = None, json: dict | None = None,
-             idempotency_key: str | None = None) -> dict:
+             idempotency_key: str | None = None, accept: tuple[int, ...] = ()) -> dict:
     if not is_configured():
         raise MercadoPagoError("Mercado Pago no está configurado (falta MERCADOPAGO_ACCESS_TOKEN).")
     headers = {"Authorization": f"Bearer {config.MERCADOPAGO_ACCESS_TOKEN}", "Accept": "application/json"}
@@ -164,13 +165,13 @@ def _request(method: str, path: str, *, params: dict | None = None, json: dict |
         raise MercadoPagoError("No fue posible comunicarse con Mercado Pago.") from exc
     if response.status_code == 404:
         raise MercadoPagoError("Mercado Pago no encontró el recurso.")
-    if 400 <= response.status_code < 500 and method != "GET":
+    if 400 <= response.status_code < 500 and method != "GET" and response.status_code not in accept:
         cause = _error_cause(response)
         if response.status_code in {401, 403}:
             logger.error("Mercado Pago no autorizó %s %s: revisa las credenciales (%s)", method, path, cause)
         logger.info("Mercado Pago rechazó %s %s (%s): %s", method, path, response.status_code, cause)
         raise MercadoPagoRejected(response.status_code, cause)
-    if response.status_code >= 300:
+    if response.status_code >= 300 and response.status_code not in accept:
         logger.warning("Mercado Pago respondió %s a %s %s", response.status_code, method, path)
         raise MercadoPagoError(f"Mercado Pago respondió con error {response.status_code}.")
     try:
@@ -248,22 +249,54 @@ def create_preapproval(body: dict) -> dict:
     return created
 
 
-def create_payment(body: dict, idempotency_key: str) -> dict:
-    """Pago único (PSE, Efecty, tarjeta…). La llave de idempotencia evita cobrar dos veces si se reintenta."""
-    created = _request("POST", "/v1/payments", json=body, idempotency_key=idempotency_key)
+# --- Pagos de un mes (API de Orders) ---------------------------------------------------
+# Un pago de un mes es una «order» (ORD...). Los cobros de suscripciones son pagos numéricos de /v1/payments.
+ORDER_STATUS = {"processed": "approved", "refunded": "refunded", "charged_back": "charged_back", "canceled": "cancelled", "failed": "rejected",
+                "action_required": "pending"}
+
+
+def is_order(payment_id: object) -> bool:
+    return str(payment_id).startswith("ORD")
+
+
+def _order_as_payment(order: dict) -> dict:
+    """La order con los mismos campos que un pago de /v1/payments, para procesar todo por un solo camino."""
+    transactions = order.get("transactions") if isinstance(order.get("transactions"), dict) else {}
+    payment = next((p for p in transactions.get("payments") or [] if isinstance(p, dict)), {})
+    method = payment.get("payment_method") if isinstance(payment.get("payment_method"), dict) else {}
+    return {"id": order.get("id"), "external_reference": order.get("external_reference"), "status": ORDER_STATUS.get(str(order.get("status")), "in_process"),
+            "status_detail": payment.get("status_detail") or order.get("status_detail"), "transaction_amount": order.get("total_amount"),
+            "transaction_amount_refunded": payment.get("refunded_amount"), "currency_id": order.get("currency"), "date_created": order.get("created_date"),
+            "payment_method_id": method.get("id"), "ticket_url": method.get("redirect_url") or method.get("ticket_url")}
+
+
+def create_payment(order: dict, idempotency_key: str) -> dict:
+    """Pago único (PSE, Efecty, tarjeta). La llave de idempotencia evita cobrar dos veces si se reintenta."""
+    created = _request("POST", "/v1/orders", json=order, idempotency_key=idempotency_key, accept=(402,))
+    created = created["data"] if isinstance(created.get("data"), dict) else created  # 402: tarjeta rechazada
     if not valid_id(created.get("id")):
         raise MercadoPagoError("Mercado Pago no devolvió el pago creado.")
-    return created
+    return _order_as_payment(created)
 
 
 def get_payment(payment_id: str) -> dict:
     safe = valid_id(payment_id)
     if not safe:
         raise MercadoPagoError("Identificador de pago inválido.")
-    body = _request("GET", f"/v1/payments/{safe}")
+    body = _request("GET", f"/v1/orders/{safe}" if is_order(safe) else f"/v1/payments/{safe}")
     if str(body.get("id")) != safe:
         raise MercadoPagoError("Mercado Pago devolvió otro pago.")
-    return body
+    return _order_as_payment(body) if is_order(safe) else body
+
+
+def search_orders(external_reference: str) -> list[dict]:
+    safe = valid_id(external_reference)
+    if not safe:
+        return []
+    now = datetime.now(timezone.utc)
+    params = {"external_reference": safe, "begin_date": f"{now - timedelta(days=180):%Y-%m-%dT%H:%M:%SZ}", "end_date": f"{now + timedelta(days=1):%Y-%m-%dT%H:%M:%SZ}"}
+    results = _request("GET", "/v1/orders", params=params).get("data")
+    return [_order_as_payment(o) for o in results if isinstance(o, dict) and str(o.get("external_reference")) == safe] if isinstance(results, list) else []
 
 
 def search_payments(external_reference: str) -> list[dict]:
@@ -288,7 +321,7 @@ def cancel_payment(payment_id: str) -> dict:
     safe = valid_id(payment_id)
     if not safe:
         raise MercadoPagoError("Identificador de pago inválido.")
-    return _request("PUT", f"/v1/payments/{safe}", json={"status": "cancelled"}, idempotency_key=f"cancel-{safe}")
+    return _request("POST", f"/v1/orders/{safe}/cancel", idempotency_key=f"cancel-{safe}")
 
 
 def refund_payment(payment_id: str, idempotency_key: str) -> dict:
@@ -296,6 +329,8 @@ def refund_payment(payment_id: str, idempotency_key: str) -> dict:
     safe = valid_id(payment_id)
     if not safe:
         raise MercadoPagoError("Identificador de pago inválido.")
+    if is_order(safe):
+        return _request("POST", f"/v1/orders/{safe}/refund", idempotency_key=idempotency_key)
     return _request("POST", f"/v1/payments/{safe}/refunds", json={}, idempotency_key=idempotency_key)
 
 

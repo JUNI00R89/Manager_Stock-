@@ -166,12 +166,12 @@ def check_renew_validation_and_cancel(world: World) -> None:
     assert cancelled["expiresAt"] == before["expiresAt"], "cancelling a request must keep the plan and expiry in force"
     assert world.platform(business, action="cancel_request").status_code == 409
 
-    # Un plan distinto empieza hoy; no se arrastran días de otro plan.
+    # Un plan distinto rige desde hoy y suma los días ya pagados.
     upgraded_owner_request = world.request(owner, "enterprise")
     assert upgraded_owner_request["plan"]["id"] == "business"
     upgraded = world.platform(business, action="confirm_payment", paymentReference="MP-0503").json()
     assert upgraded["plan"]["id"] == "enterprise"
-    assert close_to(upgraded["expiresAt"], add_month(datetime.now(timezone.utc)))
+    assert close_to(upgraded["expiresAt"], add_month(parse(before["expiresAt"])))
 
     assert world.client.patch(f"/api/platform/subscriptions/{business}", headers=owner, json={"action": "renew", "planId": "business", "paymentReference": "MP-0504"}).status_code == 403
 

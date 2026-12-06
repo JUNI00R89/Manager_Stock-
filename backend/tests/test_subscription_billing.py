@@ -54,7 +54,7 @@ class Fake(base.FakeMercadoPago):
             return httpx.Response(200, json=self.charges[path.rsplit("/", 1)[1]])
         if path.startswith("/v1/chargebacks/"):
             return httpx.Response(200, json={"payments": self.chargebacks[path.rsplit("/", 1)[1]]})
-        if path.endswith("/refunds"):
+        if path.endswith(("/refunds", "/refund")):
             self.sent.append((method, path, {}, dict(request.headers)))
             if self.refund_fails:
                 return httpx.Response(400, json={"message": "insufficient funds"})
@@ -69,12 +69,12 @@ class Fake(base.FakeMercadoPago):
                 return httpx.Response(200, json=self.preapprovals[path.rsplit("/", 1)[1]])
             if self.only_canceled and b'"cancelled"' in request.content:
                 return httpx.Response(400, json={"message": "invalid status"})
-        if method == "PUT" and path.startswith("/v1/payments/"):
-            payment = self.payments[path.rsplit("/", 1)[1]]
+        if path.endswith("/cancel"):
+            payment = self.payments[path.split("/")[3]]
             if payment["status"] != "pending":
-                return httpx.Response(400, json={"message": "invalid state"})
+                return httpx.Response(409, json={"errors": [{"code": "conflict"}]})
             payment["status"] = "cancelled"
-            return httpx.Response(200, json=payment)
+            return httpx.Response(200, json=self.order(payment["id"]))
         response = super().handler(request)
         if method == "POST" and self.lose_response:
             raise httpx.ReadTimeout("sin respuesta", request=request)
@@ -275,6 +275,44 @@ def check_cancel_right_after_charge(w: World) -> None:
         assert current["inForce"] and current["cancelledAt"] and not current["mercadoPagoLinked"], current
 
 
+def check_inner_payment_counts_once(w: World) -> None:
+    """Cada order trae un pago interno numérico con la misma referencia: sus avisos no suman otro mes."""
+    owner = w.owner("interno@b.local")
+    w.fake.next_payment_status = "pending"
+    w.pay(owner, "business", {**base.PSE_FORM})
+    order = list(w.fake.payments.values())[-1]
+    w.fake.payments["777"] = {**order, "id": 777, "status": "approved", "currency_id": "COP"}
+    w.webhook("payment", "777")
+    assert not w.current(owner)["inForce"], "manda el estado de la order"
+    order["status"] = "approved"
+    assert w.webhook("payment", "777").json()["result"] == "payment_applied"
+    w.webhook("order", order["id"])
+    w.post(owner, "refresh")
+    assert base.close_to(w.current(owner)["expiresAt"], add_month(NOW())), "un solo mes"
+    del w.fake.payments["777"]
+    w.fake.next_payment_status = "approved"
+
+
+def check_days_carry_over(w: World) -> None:
+    def change(email: str, days: int, plan: str, trial: bool = False) -> dict:
+        owner = w.owner(email)
+        w.pay(owner, "entrepreneur", {**base.PSE_FORM})
+        until = (NOW() + timedelta(days=days)).isoformat(timespec="seconds")
+        w.set(owner, expires_at=until, trial_ends_at=until if trial else None)
+        assert w.pay(owner, plan, {**base.PSE_FORM}).status_code == 200
+        return owner
+    owner = change("suma@b.local", 15, "enterprise")
+    current = w.current(owner)
+    assert current["plan"]["id"] == "enterprise" and base.close_to(current["expiresAt"], add_month(NOW() + timedelta(days=15))), "15 días + el mes nuevo"
+    # Si se reembolsa el plan nuevo, conserva los días que ya tenía pagados.
+    last = next(p for p in w.history(owner) if p["planId"] == "enterprise")["paymentId"]
+    w.client.post(f"/api/platform/subscriptions/{current['businessId']}/refund", headers=w.sa, json={"paymentId": last, "action": "refund"})
+    assert base.close_to(w.current(owner)["expiresAt"], NOW() + timedelta(days=15))
+    assert base.close_to(w.current(change("gratis@b.local", 15, "business", True))["expiresAt"], add_month(NOW())), "el mes gratis no se suma"
+    extra = timedelta(days=300) * 39900 / 149900
+    assert base.close_to(w.current(change("muchos@b.local", 331, "enterprise"))["expiresAt"], add_month(NOW() + timedelta(days=31) + extra)), "meses adelantados pasan por su valor"
+
+
 def check_refunds(w: World) -> None:
     owner = w.owner("reembolso@b.local")
     pre, payment = w.active(owner)
@@ -409,7 +447,7 @@ def run() -> None:
         world = World(client, fake)
         world.sa = {"Authorization": "Bearer " + client.post("/api/auth/login", json={"email": "sa@b.local", "password": base.PASSWORD}).json()["access_token"]}
         for check in (check_any_webhook_order, check_no_double_subscription, check_lost_response, check_grace_and_failed_charge, check_cancel_and_reactivate,
-                      check_cancel_trial, check_cancel_right_after_charge, check_refunds, check_chargeback, check_pending_ticket, check_price_change_keeps_customers, check_lost_webhooks, check_bad_credentials, check_emails):
+                      check_cancel_trial, check_cancel_right_after_charge, check_inner_payment_counts_once, check_days_carry_over, check_refunds, check_chargeback, check_pending_ticket, check_price_change_keeps_customers, check_lost_webhooks, check_bad_credentials, check_emails):
             check(world)
     print("OK: avisos en cualquier orden, sin doble cobro, respuestas perdidas, gracia, cancelación, reembolsos, contracargos, comprobantes, precios, conciliación y correos.")
     base.TEMP.cleanup()

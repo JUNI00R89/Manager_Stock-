@@ -17,6 +17,7 @@ import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { useAuth } from '../context/AuthContext';
+import { PsePayerDialog } from '../components/PsePayerDialog';
 import { refreshPlanFeatures } from '../components/PlanGate';
 import {
   ApiError,
@@ -35,6 +36,7 @@ import { toastError } from '../utils/notifications';
 import { formatMoney as money } from '../utils/restaurantFormat';
 
 type Mode = 'card' | 'other';
+type PsePayer = Parameters<Parameters<typeof PsePayerDialog>[0]['onSubmit']>[0];
 const PAID: PaidPlanId[] = ['entrepreneur', 'business', 'enterprise'];
 let initializedKey: string | null = null;
 
@@ -62,6 +64,8 @@ export function SubscriptionCheckout() {
   const [useTrial, setUseTrial] = useState(true);
   const [brickKey, setBrickKey] = useState(0);
   const [sdkReady, setSdkReady] = useState(false);
+  // Mientras se piden los datos de PSE, el pago espera esta respuesta (null = canceló).
+  const [askPse, setAskPse] = useState<((payer: PsePayer | null) => void) | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [brickState, setBrickState] = useState<'loading' | 'ready' | 'error'>('loading');
 
@@ -143,16 +147,28 @@ export function SubscriptionCheckout() {
     }
   };
 
-  const onOther = async ({ formData }: { formData: unknown }) => {
-    const form = toOneTimePayment(formData);
+  const onOther = async ({
+    formData,
+    selectedPaymentMethod,
+  }: {
+    formData: unknown;
+    selectedPaymentMethod?: string;
+  }) => {
+    const form = toOneTimePayment(formData, selectedPaymentMethod);
     if (!form) {
       toast.error('Faltan datos del pago. Revisa el formulario.');
       throw new Error('invalid form');
     }
+    if (form.payment_method_id === 'pse') {
+      const payer = await new Promise<PsePayer | null>(resolve => setAskPse(() => resolve));
+      setAskPse(null);
+      if (!payer) throw new Error('cancelled');
+      Object.assign(form.payer, payer);
+    }
     try {
       const result = await payOneMonth(planId, form);
       if (result.mercadoPagoResult === 'payment_applied') {
-        finish(`Pago aprobado. Plan ${result.plan.name} activo por 30 días.`);
+        finish(`Pago aprobado. Plan ${result.plan.name} activo hasta el ${formatDay(result.expiresAt!)}.`);
         return;
       }
       const redirect = safeRedirectUrl(result.redirectUrl);
@@ -253,8 +269,10 @@ export function SubscriptionCheckout() {
               </p>
               {current?.inForce && !samePlan && (
                 <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">
-                  El plan {plan?.name} empieza apenas se apruebe el pago. Los días que te quedan del plan{' '}
-                  {current.plan.name} no se trasladan.
+                  El plan {plan?.name} empieza apenas se apruebe el pago.{' '}
+                  {current.onTrial
+                    ? 'El mes gratis termina ahí.'
+                    : `Los días que ya pagaste del plan ${current.plan.name} se suman a tu nuevo mes.`}
                 </p>
               )}
             </div>
@@ -308,6 +326,7 @@ export function SubscriptionCheckout() {
             </Card>
           </div>
         )}
+        <PsePayerDialog open={askPse !== null} onCancel={() => askPse?.(null)} onSubmit={payer => askPse?.(payer)} />
       </main>
     </Layout>
   );

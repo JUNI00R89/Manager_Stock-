@@ -183,7 +183,7 @@ CREATE TABLE mp_preapprovals (
     has_trial BIGINT NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT ms_now(),
     updated_at TEXT NOT NULL DEFAULT ms_now()
-, created_here BIGINT NOT NULL DEFAULT 0, intent_id TEXT, deferred BIGINT NOT NULL DEFAULT 0, cancel_requested_at TEXT, checked_at TEXT);
+, created_here BIGINT NOT NULL DEFAULT 0, intent_id TEXT, deferred BIGINT NOT NULL DEFAULT 0, cancel_requested_at TEXT, checked_at TEXT, next_charge_at TEXT);
 
 CREATE TABLE product_categories (
   id TEXT PRIMARY KEY,
@@ -1018,4 +1018,4 @@ INSERT INTO "schema_migrations" (version, checksum) VALUES ('016_session_and_ter
 
 INSERT INTO "schema_migrations" (version, checksum) VALUES ('017_request_replays.sql', '1a3cc2f29c722d3463d487868231c4317aba0672b975a430bd7332a208425a54');
 
-INSERT INTO "schema_migrations" (version, checksum) VALUES ('018_subscription_billing.sql', '0d2e16b57871eb1688d9b60fa8f23754673c5a2421e19e33c3d6657a29e0f6ca');
+INSERT INTO "schema_migrations" (version, checksum) VALUES ('018_subscription_billing.sql', 'f527066c5789ebc5e53ba7dad240f746b88bec13d53436e90a7e1d1b604337ef');

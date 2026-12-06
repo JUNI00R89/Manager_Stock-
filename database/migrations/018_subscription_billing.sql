@@ -18,6 +18,7 @@ ALTER TABLE mp_preapprovals ADD COLUMN intent_id TEXT;
 ALTER TABLE mp_preapprovals ADD COLUMN deferred INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE mp_preapprovals ADD COLUMN cancel_requested_at TEXT;
 ALTER TABLE mp_preapprovals ADD COLUMN checked_at TEXT;
+ALTER TABLE mp_preapprovals ADD COLUMN next_charge_at TEXT;
 
 -- Cada pago de Mercado Pago, también los pendientes, rechazados y reembolsados. Sin datos de tarjeta.
 CREATE TABLE IF NOT EXISTS mp_payments (

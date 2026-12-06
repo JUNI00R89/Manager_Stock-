@@ -1,4 +1,4 @@
-import type { OneTimePaymentForm } from '../services/dataService';
+import type { OneTimePaymentForm, PaymentType } from '../services/dataService';
 
 type Dict = Record<string, unknown>;
 const isDict = (value: unknown): value is Dict => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -8,7 +8,7 @@ const text = (value: unknown) => (typeof value === 'string' && value.trim() ? va
  * Convierte lo que entrega el Payment Brick en lo que acepta el backend. Se envían solo
  * campos conocidos y NUNCA el monto: el backend lo calcula con el precio del plan.
  */
-export function toOneTimePayment(formData: unknown): OneTimePaymentForm | null {
+export function toOneTimePayment(formData: unknown, selected?: string): OneTimePaymentForm | null {
   if (!isDict(formData)) return null;
   const methodId = text(formData.payment_method_id);
   const payer = isDict(formData.payer) ? formData.payer : {};
@@ -18,9 +18,15 @@ export function toOneTimePayment(formData: unknown): OneTimePaymentForm | null {
   const address = isDict(payer.address) ? payer.address : null;
   const phone = isDict(payer.phone) ? payer.phone : null;
   const details = isDict(formData.transaction_details) ? formData.transaction_details : {};
-  const installments = Number(formData.installments);
+  const cardType: PaymentType = methodId.startsWith('deb')
+    ? 'debit_card'
+    : selected === 'prepaid_card'
+      ? 'prepaid_card'
+      : 'credit_card';
+  const paymentType: PaymentType = methodId === 'pse' ? 'bank_transfer' : methodId === 'efecty' ? 'ticket' : cardType;
   const form: OneTimePaymentForm = {
     payment_method_id: methodId,
+    payment_type: paymentType,
     payer: {
       email,
       entity_type:
@@ -44,8 +50,6 @@ export function toOneTimePayment(formData: unknown): OneTimePaymentForm | null {
         : undefined,
     },
     token: text(formData.token),
-    issuer_id: formData.issuer_id != null ? String(formData.issuer_id) : undefined,
-    installments: Number.isInteger(installments) && installments > 0 ? installments : undefined,
     financial_institution: text(details.financial_institution),
   };
   return form;

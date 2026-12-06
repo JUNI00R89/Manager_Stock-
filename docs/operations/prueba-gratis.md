@@ -9,8 +9,8 @@ En https://www.mercadopago.com.co/developers/panel/app, abre la aplicación y co
 **Pruebas → Credenciales de prueba**. Pueden empezar por `APP_USR-`: confirma que el
 **User ID** sea el de la cuenta vendedora de prueba.
 
-Esas llaves sirven para **suscripciones con tarjeta**. El pago de un mes, PSE, Efecty
-y los reembolsos responden `401 Unauthorized use of live credentials` con ellas (PEN-44).
+Esas llaves sirven para suscripciones, pago de un mes, PSE, Efecty y el reembolso de esos
+pagos. Solo el reembolso de un cobro automático pide credenciales de producción (PEN-44).
 
 ## 2. Arrancar
 

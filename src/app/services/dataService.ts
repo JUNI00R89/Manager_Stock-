@@ -1255,6 +1255,8 @@ export interface BusinessSubscriptionRecord {
   trialEndsAt?: string | null;
   trialAvailable?: boolean;
   mercadoPagoLinked?: boolean;
+  /** Fecha del próximo cobro automático; puede ser antes de expiresAt si trae días de otro plan. */
+  nextChargeAt?: string | null;
   /** Venció, pero sigue funcionando unos días mientras entra el cobro. */
   inGrace?: boolean;
   graceEndsAt?: string | null;
@@ -1312,11 +1314,11 @@ export interface CheckoutConfigRecord {
   trialAvailable: boolean;
   plans: { id: PaidPlanId; name: string; priceCOP: number; trialDays: number }[];
 }
+export type PaymentType = 'credit_card' | 'debit_card' | 'prepaid_card' | 'bank_transfer' | 'ticket';
 export interface OneTimePaymentForm {
   payment_method_id: string;
   token?: string;
-  issuer_id?: string;
-  installments?: number;
+  payment_type: PaymentType;
   financial_institution?: string;
   payer: {
     email: string;

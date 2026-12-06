@@ -58,7 +58,7 @@ En **Tus integraciones → (tu aplicación)**:
 2. **Webhooks**:
    - URL: `https://tu-dominio/api/webhooks/mercadopago`.
    - Eventos: **Pagos**, **Planes y suscripciones**, **Pagos recurrentes**
-     (`subscription_authorized_payment`) y **Contracargos**.
+     (`subscription_authorized_payment`), **Order (Mercado Pago)** y **Contracargos**.
    - Copia la **clave secreta** en `MERCADOPAGO_WEBHOOK_SECRET`.
 3. Para probar, usa las **cuentas de prueba** y las tarjetas de prueba de
    Mercado Pago. PSE y Efecty también tienen modo de prueba.
