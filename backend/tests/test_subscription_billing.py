@@ -202,6 +202,8 @@ def check_lost_response(w: World) -> None:
 def check_grace_and_failed_charge(w: World) -> None:
     owner = w.owner("gracia@b.local")
     pre, _ = w.active(owner)
+    w.set(owner, expires_at=(NOW() - timedelta(hours=3)).isoformat(timespec="seconds"))
+    assert w.current(owner)["inForce"] and not w.current(owner)["inGrace"], "el cobro normal no alarma al cliente"
     expired = NOW() - timedelta(days=2)
     w.set(owner, expires_at=expired.isoformat(timespec="seconds"), billing_day=expired.day)
     current = w.current(owner)

@@ -77,7 +77,9 @@ def subscription_for_business(conn: sqlite3.Connection, business_id: str) -> dic
     trial_end = parse_utc(row["trial_ends_at"])
     on_trial = bool(trial_end and effective != NO_PLAN_ID and trial_end > _now())
     expires = parse_utc(row["expires_at"])
-    in_grace = bool(effective != NO_PLAN_ID and expires and expires <= _now())
+    # El cobro automático normal tarda unas horas: ese primer día no se le dice al cliente que su plan venció.
+    charging = bool(row["mp_preapproval_id"] and not row["payment_failed_at"])
+    in_grace = bool(effective != NO_PLAN_ID and expires and expires + timedelta(days=1 if charging else 0) <= _now())
     return {
         "businessId": business_id, "plan": plan, "status": row["status"], "pendingPlan": pending,
         "inForce": effective != NO_PLAN_ID, "features": list(plan["features"]),

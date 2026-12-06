@@ -16,7 +16,7 @@ from backend.core.db import connection, timestamp_iso
 SESSION_HOURS = 12
 PERSISTENT_SESSION_DAYS = 30
 # Versión vigente de los Términos y la Política de tratamiento de datos (páginas /terminos y /privacidad).
-TERMS_VERSION = "2026-11-30"
+TERMS_VERSION = "2026-12-06"
 
 # Contraseñas que aparecen primero en cualquier diccionario de ataque.
 COMMON_PASSWORDS = {
