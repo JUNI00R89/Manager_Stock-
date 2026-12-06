@@ -166,6 +166,8 @@ def _request(method: str, path: str, *, params: dict | None = None, json: dict |
         raise MercadoPagoError("Mercado Pago no encontró el recurso.")
     if 400 <= response.status_code < 500 and method != "GET":
         cause = _error_cause(response)
+        if response.status_code in {401, 403}:
+            logger.error("Mercado Pago no autorizó %s %s: revisa las credenciales (%s)", method, path, cause)
         logger.info("Mercado Pago rechazó %s %s (%s): %s", method, path, response.status_code, cause)
         raise MercadoPagoRejected(response.status_code, cause)
     if response.status_code >= 300:
@@ -204,9 +206,16 @@ def search_authorized_payments(preapproval_id: str) -> list[dict]:
     safe = valid_id(preapproval_id)
     if not safe:
         return []
-    body = _request("GET", "/authorized_payments/search", params={"preapproval_id": safe, "limit": 50})
-    results = body.get("results")
-    return [item for item in results if isinstance(item, dict)] if isinstance(results, list) else []
+    found: list[dict] = []
+    while len(found) < 240:  # Mercado Pago entrega máximo 12 por página; 240 cobros son 20 años
+        body = _request("GET", "/authorized_payments/search", params={"preapproval_id": safe, "limit": 12, "offset": len(found)})
+        results = body.get("results")
+        page = [item for item in results if isinstance(item, dict)] if isinstance(results, list) else []
+        found += page
+        total = (body.get("paging") or {}).get("total") or 0
+        if not page or len(found) >= total:
+            break
+    return found
 
 
 def cancel_preapproval(preapproval_id: str) -> None:
@@ -269,7 +278,8 @@ def search_preapprovals(external_reference: str) -> list[dict]:
     safe = valid_id(external_reference)
     if not safe:
         return []
-    results = _request("GET", "/preapproval/search", params={"external_reference": safe, "limit": 20}).get("results")
+    # Mercado Pago ignora external_reference en esta búsqueda: se traen las más recientes y se filtra aquí.
+    results = _request("GET", "/preapproval/search", params={"external_reference": safe, "sort": "date_created:desc", "limit": 50}).get("results")
     return [p for p in results if isinstance(p, dict) and str(p.get("external_reference")) == safe] if isinstance(results, list) else []
 
 

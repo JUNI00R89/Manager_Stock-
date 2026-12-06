@@ -206,6 +206,7 @@ def cancel_pending_checkout(business_id: str) -> None:
     for pre_id in pres:
         if not cancel_previous_preapproval(business_id, pre_id):
             raise HTTPException(502, MP_UNAVAILABLE)
+        _safely(refresh_preapproval, pre_id)  # si alcanzó a cobrarse, el mes se aplica
     stuck = [payment_id for payment_id in tickets if not _cancel_ticket(payment_id)]
 
     def clear(conn):
@@ -230,6 +231,7 @@ def cancel_renewal(business_id: str) -> dict:
     for pre_id in live:
         if not cancel_previous_preapproval(business_id, pre_id):
             raise HTTPException(502, "Mercado Pago no respondió. Seguiremos intentando cancelar los cobros; revisa el estado en unos minutos.")
+        _safely(refresh_preapproval, pre_id)  # si alcanzó a cobrarse, el mes se aplica
 
     def save(conn):
         now = _iso(_now())
@@ -318,6 +320,8 @@ def refund(business_id: str, payment_id: str) -> str:
         # La llave cambia cada día: un doble clic no repite el reembolso y un fallo se puede reintentar mañana.
         mp.refund_payment(payment_id, idempotency_key=f"refund-{payment_id}-{_now():%Y%m%d}")
     except mp.MercadoPagoRejected as exc:
+        if exc.status_code in {401, 403}:
+            raise HTTPException(503, "Mercado Pago no autorizó el reembolso con estas credenciales. Revísalas en la configuración del servidor.") from exc
         raise HTTPException(422, "Mercado Pago no permitió el reembolso. Revisa el saldo de la cuenta, la antigüedad del pago (máximo 180 días) o hazlo desde su panel.") from exc
     except mp.MercadoPagoError as exc:
         raise HTTPException(502, "Mercado Pago no confirmó el reembolso. Actualiza en unos minutos antes de repetirlo.") from exc
@@ -354,6 +358,9 @@ def reconcile_subscriptions() -> None:
                 "OR COALESCE(b.mp_preapproval_id,'')<>p.preapproval_id) ORDER BY COALESCE(p.checked_at,'') LIMIT ?", (soon, old, BATCH)).fetchall()
             payments = conn.execute(f"SELECT payment_id FROM mp_payments WHERE (status IN ({marks}) OR refund_status='processing') AND created_at>? "
                                     "ORDER BY COALESCE(checked_at,'') LIMIT ?", (*PENDING_STATES, _iso(now - timedelta(days=200)), BATCH)).fetchall()
+            # Canceladas hace poco: pudieron cobrarse segundos antes de cancelar.
+            to_check += conn.execute("SELECT preapproval_id FROM mp_preapprovals WHERE status='cancelled' AND business_id IS NOT NULL AND created_at>? "
+                                     "ORDER BY COALESCE(checked_at,'') LIMIT ?", ((now - timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S"), BATCH)).fetchall()
             intents = conn.execute("SELECT id FROM subscription_checkout_intents WHERE channel<>'link' AND resolved_at IS NULL AND created_at>? AND created_at<? LIMIT ?",
                                    (_iso(now - timedelta(days=2)), _iso(now - timedelta(minutes=IN_FLIGHT_MINUTES)), BATCH)).fetchall()
         for row in to_cancel:

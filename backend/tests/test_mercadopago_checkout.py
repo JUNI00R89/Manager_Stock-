@@ -58,6 +58,8 @@ class FakeMercadoPago:
             self.preapprovals[pre_id] = {**body, "id": pre_id, "status": "authorized",
                                          "payer_id": self.payer_for_token.get(body["card_token_id"], 1)}
             self.preapprovals[pre_id].pop("card_token_id")
+            if body["auto_recurring"].get("start_date"):  # así responde Mercado Pago, aunque no sea una prueba
+                self.preapprovals[pre_id]["auto_recurring"]["free_trial"] = {"frequency": 1, "frequency_type": "months"}
             return httpx.Response(201, json=self.preapprovals[pre_id])
         if path.startswith("/preapproval/"):
             pre_id = path.rsplit("/", 1)[1]

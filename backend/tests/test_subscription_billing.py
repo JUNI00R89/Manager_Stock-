@@ -40,10 +40,16 @@ class Fake(base.FakeMercadoPago):
         if path in ("/preapproval/search", "/v1/payments/search"):
             source = self.preapprovals if path.startswith("/preapproval") else self.payments
             ref = request.url.params["external_reference"]
-            return httpx.Response(200, json={"results": [x for x in source.values() if x.get("external_reference") == ref]})
+            # La búsqueda de suscripciones real ignora external_reference y las devuelve todas.
+            found = [x for x in source.values() if source is self.preapprovals or x.get("external_reference") == ref]
+            return httpx.Response(200, json={"results": found[::-1][:50]})
         if path == "/authorized_payments/search":
             pre = request.url.params["preapproval_id"]
-            return httpx.Response(200, json={"results": [c for c in self.charges.values() if c["preapproval_id"] == pre]})
+            limit, offset = int(request.url.params["limit"]), int(request.url.params["offset"])
+            if limit > 12:
+                return httpx.Response(400, json={"message": "Invalid value for limit"})
+            mine = [c for c in self.charges.values() if c["preapproval_id"] == pre]
+            return httpx.Response(200, json={"results": mine[offset:offset + limit], "paging": {"total": len(mine)}})
         if path.startswith("/authorized_payments/"):
             return httpx.Response(200, json=self.charges[path.rsplit("/", 1)[1]])
         if path.startswith("/v1/chargebacks/"):
@@ -254,6 +260,21 @@ def check_cancel_trial(w: World) -> None:
     assert current["onTrial"] and current["cancelledAt"] and w.fake.preapprovals[pre["id"]]["status"] == "cancelled"
 
 
+def check_cancel_right_after_charge(w: World) -> None:
+    for i, path in enumerate(("cancel", "cancel-pending")):
+        owner = w.owner(f"justo{i}@b.local")
+        pre = w.subscribe(owner)
+        if i:
+            w.fake.charge(pre, when=NOW() - timedelta(seconds=5))
+            assert w.post(owner, path).status_code == 200
+        else:  # el cobro tarda en verse: lo encuentra la conciliación
+            assert w.post(owner, path).status_code == 200
+            w.fake.charge(pre, when=NOW() - timedelta(seconds=5))
+            billing.reconcile_subscriptions()
+        current = w.current(owner)
+        assert current["inForce"] and current["cancelledAt"] and not current["mercadoPagoLinked"], current
+
+
 def check_refunds(w: World) -> None:
     owner = w.owner("reembolso@b.local")
     pre, payment = w.active(owner)
@@ -327,7 +348,20 @@ def check_price_change_keeps_customers(w: World) -> None:
         plan["priceCOP"] = 79900
 
 
+def check_bad_credentials(w: World) -> None:
+    original, mp._transport = mp._transport, httpx.MockTransport(lambda r: httpx.Response(401, json={"message": "Unauthorized use of live credentials"}))
+    try:
+        response = w.pay(w.owner("llaves@b.local"), "business", {**base.PSE_FORM})
+        assert response.status_code == 503 and "no se hizo ningún cobro" in response.json()["detail"], response.text
+    finally:
+        mp._transport = original
+
+
 def check_lost_webhooks(w: World) -> None:
+    many = {"id": "preMUCHOS", "external_reference": None, "auto_recurring": {"transaction_amount": 79900}}
+    for _ in range(30):
+        w.fake.charge(many)
+    assert len(mp.search_authorized_payments("preMUCHOS")) == 30, "lee todas las páginas de cobros"
     owner = w.owner("sinaviso@b.local")
     pre = w.subscribe(owner)
     w.fake.charge(pre)
@@ -375,7 +409,7 @@ def run() -> None:
         world = World(client, fake)
         world.sa = {"Authorization": "Bearer " + client.post("/api/auth/login", json={"email": "sa@b.local", "password": base.PASSWORD}).json()["access_token"]}
         for check in (check_any_webhook_order, check_no_double_subscription, check_lost_response, check_grace_and_failed_charge, check_cancel_and_reactivate,
-                      check_cancel_trial, check_refunds, check_chargeback, check_pending_ticket, check_price_change_keeps_customers, check_lost_webhooks, check_emails):
+                      check_cancel_trial, check_cancel_right_after_charge, check_refunds, check_chargeback, check_pending_ticket, check_price_change_keeps_customers, check_lost_webhooks, check_bad_credentials, check_emails):
             check(world)
     print("OK: avisos en cualquier orden, sin doble cobro, respuestas perdidas, gracia, cancelación, reembolsos, contracargos, comprobantes, precios, conciliación y correos.")
     base.TEMP.cleanup()

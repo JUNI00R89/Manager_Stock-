@@ -24,6 +24,7 @@ import {
   getBusinessSubscription,
   getCheckoutConfig,
   payOneMonth,
+  refreshSubscription,
   subscribeWithCard,
   type BusinessSubscriptionRecord,
   type CheckoutConfigRecord,
@@ -96,6 +97,18 @@ export function SubscriptionCheckout() {
     toast.success(message);
   };
 
+  // El primer cobro se aprueba en segundos: se consulta hasta verlo, sin depender del aviso de Mercado Pago.
+  const waitForFirstCharge = async () => {
+    for (const delay of [3000, 5000, 10000, 20000]) {
+      await new Promise(resolve => window.setTimeout(resolve, delay));
+      const updated = await refreshSubscription().catch(() => null);
+      if (updated?.inForce && updated.plan.id === planId) {
+        finish(`Pago confirmado. Plan ${updated.plan.name} activo con renovación automática.`);
+        return;
+      }
+    }
+  };
+
   const onCard = async (formData: { token: string; payer?: { email?: string } }) => {
     try {
       if (changingCard) {
@@ -118,6 +131,7 @@ export function SubscriptionCheckout() {
               ? `Renovación automática activada. El primer cobro será el ${firstCharge ?? 'día del vencimiento'}.`
               : 'Suscripción creada. El plan se activa en cuanto Mercado Pago confirme el primer cobro (normalmente segundos).',
       );
+      if (result.mercadoPagoResult === 'awaiting_payment') void waitForFirstCharge();
     } catch (error) {
       if (error instanceof ApiError && error.code === 'TRIAL_ALREADY_USED') {
         setUseTrial(false);

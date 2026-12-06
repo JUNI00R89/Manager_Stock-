@@ -264,7 +264,7 @@ def subscribe_with_card(payload: CardSubscriptionPayload):
         pre = mp.create_preapproval(body)
     except mp.MercadoPagoRejected as exc:
         billing.resolve_intent(intent_id)
-        raise HTTPException(422, "Mercado Pago no aceptó la tarjeta. Revisa los datos o intenta con otra.") from exc
+        raise _rejected(exc, "Mercado Pago no aceptó la tarjeta. Revisa los datos o intenta con otra.") from exc
     except mp.MercadoPagoError as exc:
         raise HTTPException(502, UNCONFIRMED_PAYMENT) from exc
     pre_id = str(pre["id"])
@@ -295,6 +295,13 @@ def subscribe_with_card(payload: CardSubscriptionPayload):
     if outcome.get("previousPreapproval"):
         cancel_previous_preapproval(business_id, outcome["previousPreapproval"])
     return {**result, "mercadoPagoResult": outcome["result"]}
+
+
+def _rejected(exc: mp.MercadoPagoRejected, message: str) -> HTTPException:
+    """401/403 es un problema de nuestras credenciales, no de la tarjeta del cliente."""
+    if exc.status_code in {401, 403}:
+        return HTTPException(503, "El pago en línea no está disponible en este momento y no se hizo ningún cobro. Escríbenos desde Soporte.")
+    return HTTPException(422, message)
 
 
 class PayerIdentification(BaseModel):
@@ -368,7 +375,7 @@ def pay_one_month(payload: OneTimePaymentPayload, request: Request):
         payment = mp.create_payment(body, idempotency_key=intent_id)
     except mp.MercadoPagoRejected as exc:
         billing.resolve_intent(intent_id)
-        raise HTTPException(422, "Mercado Pago no aceptó el pago. Revisa los datos o elige otro medio.") from exc
+        raise _rejected(exc, "Mercado Pago no aceptó el pago. Revisa los datos o elige otro medio.") from exc
     except mp.MercadoPagoError as exc:
         raise HTTPException(502, UNCONFIRMED_PAYMENT) from exc
     with connection() as conn:

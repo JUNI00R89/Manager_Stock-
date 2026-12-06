@@ -220,7 +220,9 @@ def validate_preapproval(pre: dict, known: sqlite3.Row | None = None, intent: sq
     currency = str(recurring.get("currency_id") or "").upper()
     if currency != "COP" or amount is None or abs(amount - expected) > 0.5:
         raise HTTPException(422, "El valor o la moneda de la suscripción de Mercado Pago no coincide con el plan.")
-    has_trial = bool(recurring.get("free_trial")) or link_with_trial
+    # Mercado Pago marca free_trial en toda suscripción con primer cobro futuro (también al reactivar):
+    # solo vale para los planes del panel; en las propias manda lo que registró este backend.
+    has_trial = link_with_trial or bool(pre.get("preapproval_plan_id") and recurring.get("free_trial"))
     payer = mp.payer_key(pre.get("payer_id"))
     return {"id": str(pre["id"]), "planId": plan_id, "mpPlanId": str(pre.get("preapproval_plan_id")), "status": mp.normal_status(pre.get("status")),
             "amountCOP": int(round(amount)), "hasTrial": has_trial, "payerKey": payer, "externalReference": pre.get("external_reference")}
