@@ -250,12 +250,12 @@ def payment_out(row: sqlite3.Row) -> dict:
     return {"paymentId": row["payment_id"], "planId": row["plan_id"], "planName": SUBSCRIPTION_PLANS.get(row["plan_id"], {}).get("name", row["plan_id"]),
             "amountCOP": row["amount_cop"], "refundedCOP": row["refunded_cop"], "method": row["method"], "status": row["status"],
             "automatic": bool(row["preapproval_id"]), "ticketUrl": row["ticket_url"] if row["status"] == "pending" else None,
-            "refundRequestedAt": timestamp_iso(row["refund_requested_at"]), "refundReason": row["refund_reason"], "refundStatus": row["refund_status"],
+            "refundReason": row["refund_reason"], "refundStatus": row["refund_status"],
             "createdAt": timestamp_iso(row["created_at"]), "periodStart": timestamp_iso(row["period_start"]), "periodEnd": timestamp_iso(row["period_end"])}
 
 
 # También salen los pagos anteriores a mp_payments y los que registró SUPERADMIN a mano (sin paymentId reembolsable).
-HISTORY = """SELECT m.payment_id,m.plan_id,m.amount_cop,m.refunded_cop,m.method,m.status,m.preapproval_id,m.ticket_url,m.refund_requested_at,m.refund_reason,
+HISTORY = """SELECT m.payment_id,m.plan_id,m.amount_cop,m.refunded_cop,m.method,m.status,m.preapproval_id,m.ticket_url,m.refund_reason,
     m.refund_status,m.review_note,m.business_id,m.created_at,s.period_start,s.period_end
     FROM mp_payments m LEFT JOIN subscription_payments s ON s.payment_reference='MP-PAY-' || m.payment_id"""
 
@@ -269,7 +269,7 @@ def payment_history(conn: sqlite3.Connection, business_id: str) -> list[dict]:
         from_mp = row["payment_reference"].startswith("MP-PAY-") and row["recorded_by"] == "mercadopago"
         items.append({"paymentId": row["payment_reference"][7:] if from_mp else None, "planId": row["plan_id"], "planName": SUBSCRIPTION_PLANS.get(row["plan_id"], {}).get("name", row["plan_id"]),
                       "amountCOP": row["amount_cop"], "refundedCOP": 0, "method": None if from_mp else "manual", "status": "refunded" if row["refunded_at"] else "approved",
-                      "automatic": False, "ticketUrl": None, "refundRequestedAt": None, "refundReason": None, "refundStatus": None,
+                      "automatic": False, "ticketUrl": None, "refundReason": None, "refundStatus": None,
                       "createdAt": timestamp_iso(row["created_at"]), "periodStart": timestamp_iso(row["period_start"]), "periodEnd": timestamp_iso(row["period_end"])})
     return sorted(items, key=lambda i: i["createdAt"] or "", reverse=True)[:60]
 

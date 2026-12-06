@@ -1359,7 +1359,6 @@ export interface PaymentHistoryRecord {
   status: string;
   automatic: boolean;
   ticketUrl: string | null;
-  refundRequestedAt: string | null;
   refundReason: string | null;
   refundStatus: 'requested' | 'processing' | 'done' | 'declined' | null;
   createdAt: string | null;

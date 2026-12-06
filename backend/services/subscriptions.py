@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
 
-from backend.core.config import NO_PLAN, NO_PLAN_ID, SUBSCRIPTION_PLANS
+from backend.core.config import NO_PLAN_ID, SUBSCRIPTION_PLANS
 from backend.core.db import connection, timestamp_iso
 from backend.core.plans import GRACE_DAYS, PLAN_IN_FORCE_STATES, effective_plan_id, parse_utc, plan_record
 from backend.services import mercadopago as mp
@@ -20,9 +20,6 @@ logger = logging.getLogger("manager_stock.subscriptions")
 
 CHECKOUT_INTENT_HOURS = 48
 MP_RECORDED_BY = "mercadopago"
-
-__all__ = ["PLAN_IN_FORCE_STATES", "new_intent", "register_own_preapproval", "sync_payment", "add_month", "subscription_for_business", "apply_verified_payment",
-           "last_payment", "trial_available", "create_checkout_intent", "sync_preapproval", "sync_authorized_payment"]
 
 
 def _now() -> datetime:

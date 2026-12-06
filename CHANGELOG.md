@@ -14,6 +14,7 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
   contracargos, 5 días de gracia, correos opcionales y conciliación con Mercado
   Pago cada 15 minutos. Cada pago suma un mes calendario (antes 30 días). Corrige
   cobros dobles por avisos en desorden, clics repetidos o respuestas perdidas.
+  Se retira el despliegue de prueba en Render.
 - Sincronización 4 con el prototipo: la app web abre y muestra los últimos
   datos guardados aunque no haya internet; las operaciones de cada negocio
   (entradas, salidas, ajustes, compras, pedidos, citas, hotel, etc.) quedan en

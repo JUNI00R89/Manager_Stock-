@@ -181,7 +181,7 @@ def check_no_double_subscription(w: World) -> None:
         quick = w.owner(f"clic{attempt}@b.local")
         before = len(w.fake.preapprovals)
         with ThreadPoolExecutor(4) as pool:
-            codes = sorted(r.status_code for r in pool.map(lambda n: w.card(quick, "business", f"tokCLIC000{n}", 1), range(4)))
+            codes = sorted(r.status_code for r in pool.map(lambda n, quick=quick: w.card(quick, "business", f"tokCLIC000{n}", 1), range(4)))
         assert codes == [200, 409, 409, 409] and len(w.fake.preapprovals) == before + 1, codes
 
 

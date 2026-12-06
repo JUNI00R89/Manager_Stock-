@@ -32,7 +32,6 @@ const payment: PaymentHistoryRecord = {
   status: 'approved',
   automatic: false,
   ticketUrl: null,
-  refundRequestedAt: null,
   refundReason: null,
   refundStatus: null,
   createdAt: '2026-12-15T15:00:00+00:00',
