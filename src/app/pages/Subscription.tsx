@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { Layout } from '../components/Layout';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
@@ -33,6 +33,7 @@ import {
 import { refreshPlanFeatures } from '../components/PlanGate';
 import { FEATURE_LABELS, PLAN_CATALOG, preapprovalIdFromSearch, safeCheckoutUrl } from '../utils/plans';
 import { formatMoney as money } from '../utils/restaurantFormat';
+import { asPaidPlan, forgetChosenPlan } from '../utils/chosenPlan';
 
 function formatDay(value: string) {
   return new Date(value).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -92,6 +93,19 @@ export function Subscription() {
   const [checkoutEnabled, setCheckoutEnabled] = useState(false);
   const navigate = useNavigate();
 
+  // Plan que eligió en la página de inicio antes de registrarse (?plan=...).
+  const [params, setParams] = useSearchParams();
+  const chosenId = asPaidPlan(params.get('plan'));
+  const chosen = plans.find(plan => plan.id === chosenId);
+  const alreadyChosen =
+    !!chosen &&
+    !!subscription &&
+    (subscription.pendingPlan?.id === chosen.id ||
+      (subscription.plan.id === chosen.id && subscription.status === 'active'));
+  const forgetChosen = () => setParams({}, { replace: true });
+  useEffect(() => {
+    if (chosenId) forgetChosenPlan(); // ya llegó aquí: no volver a redirigir
+  }, [chosenId]);
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -158,6 +172,7 @@ export function Subscription() {
     try {
       const result = await selectSubscriptionPlan(plan.id as PaidPlanId);
       setSubscription(result);
+      if (plan.id === chosenId) forgetChosen();
       const url = safeCheckoutUrl(result.checkoutUrl);
       if (url) {
         toast.info('Te llevamos a Mercado Pago para completar la suscripción de forma segura…');
@@ -198,6 +213,36 @@ export function Subscription() {
           </Card>
         )}
 
+        {chosen && !alreadyChosen && (
+          <Card className="rounded-2xl border-[var(--brand-primary)] p-5 shadow-lg sm:p-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground">Plan que elegiste</p>
+                <h2 className="text-2xl font-bold text-foreground">
+                  {chosen.name} · {money(chosen.priceCOP)} / mes
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {chosen.trialDays && subscription?.trialAvailable !== false
+                    ? 'Actívalo para registrar ventas y movimientos. Incluye 1 mes gratis la primera vez.'
+                    : 'Actívalo para registrar ventas y movimientos. Mientras tanto puedes consultar tu información.'}
+                </p>
+              </div>
+              <div className="flex shrink-0 flex-col gap-2 sm:items-end">
+                <Button className="rounded-xl" disabled={busyPlan !== null} onClick={() => void selectPlan(chosen)}>
+                  {busyPlan === chosen.id ? (
+                    <LoaderCircle className="mr-2 animate-spin" size={16} />
+                  ) : (
+                    <CreditCard size={16} className="mr-2" />
+                  )}
+                  Activar {chosen.name}
+                </Button>
+                <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={forgetChosen}>
+                  Ahora no
+                </Button>
+              </div>
+            </div>
+          </Card>
+        )}
         {subscription && (
           <Card className="rounded-2xl border-[var(--brand-primary)]/20 bg-[var(--brand-primary)]/5 p-5 sm:p-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">

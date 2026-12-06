@@ -8,6 +8,7 @@ import {
   useRef,
   type Context,
 } from 'react';
+import { InstallAppButton } from './InstallApp';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../context/AuthContext';
 import { useBusiness, DEFAULT_BUSINESS_THEMES, applyTheme } from '../context/BusinessContext';
@@ -55,14 +56,16 @@ import {
   Lock,
   SlidersHorizontal,
   Crown,
+  WifiOff,
 } from 'lucide-react';
 import { NavCustomizeDialog, ALWAYS_VISIBLE_NAV } from './NavCustomizeDialog';
 
 import { dataService } from '../services/dataService';
-import { flushOfflineSales } from '../services/offlineSales';
+import { flushAllPending, pendingCount, sentMessage } from '../services/offlineQueue';
+import { OfflinePending } from './OfflinePending';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
-import { canAccessPath } from '../security/permissions';
+import { canAccessPath, rolePermissions } from '../security/permissions';
 import { toastError } from '../utils/notifications';
 import { PlanStatusBanner, usePlanFeatures } from './PlanGate';
 import { featureForPath } from '../utils/plans';
@@ -153,8 +156,8 @@ function LayoutShell({ children }: LayoutProps) {
         if (!active) return;
         setDatabaseConnected(connected);
         if (connected && user) {
-          const sent = await flushOfflineSales(user.id, request => dataService.createSale(request));
-          if (sent) toast.success(`Se enviaron ${sent} ${sent === 1 ? 'venta hecha' : 'ventas hechas'} sin conexión.`);
+          const message = sentMessage(await flushAllPending(user.id));
+          if (message) toast.success(message);
         }
         if (!config?.features.inventory) {
           setLowStockCount(0);
@@ -170,11 +173,15 @@ function LayoutShell({ children }: LayoutProps) {
     void refreshDataStatus();
     const timer = window.setInterval(() => void refreshDataStatus(), 20000);
     const onOnline = () => void refreshDataStatus();
+    // Si el equipo pierde la red, el punto se pone rojo de una vez (sin esperar la próxima revisión).
+    const onOffline = () => setDatabaseConnected(false);
     window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
     return () => {
       active = false;
       window.clearInterval(timer);
       window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
     };
   }, [config?.features.inventory, user]);
 
@@ -217,6 +224,15 @@ function LayoutShell({ children }: LayoutProps) {
   }, [mobileSidebarOpen, showMoreMenu]);
 
   const handleLogout = () => {
+    const pending = user ? pendingCount(user.id) : 0;
+    if (
+      pending &&
+      !window.confirm(
+        `Hay ${pending} ${pending === 1 ? 'cosa hecha' : 'cosas hechas'} sin conexión que todavía no llegan al servidor. ` +
+          'Quedan guardadas en este equipo y se envían cuando vuelvas a entrar con este mismo usuario. ¿Cerrar sesión de todas formas?',
+      )
+    )
+      return;
     logout();
     navigate('/login');
   };
@@ -347,12 +363,7 @@ function LayoutShell({ children }: LayoutProps) {
   };
 
   const allowedNavItems = getNavItems().filter(item => {
-    const hasRoutePermission = canAccessPath(
-      item.path,
-      user?.role,
-      config,
-      user?.customRoleId ? (user.permissions ?? []) : undefined,
-    );
+    const hasRoutePermission = canAccessPath(item.path, user?.role, config, rolePermissions(user));
     const hasAlertSourcePermission =
       item.path !== '/notifications' ||
       !user?.customRoleId ||
@@ -419,12 +430,7 @@ function LayoutShell({ children }: LayoutProps) {
   const mobileBottomItems = getMobileBottomItems().filter(item => {
     if (item.path === '__more__') return true;
     if (!visibleByChoice(item.path)) return false;
-    const hasRoutePermission = canAccessPath(
-      item.path,
-      user?.role,
-      config,
-      user?.customRoleId ? (user.permissions ?? []) : undefined,
-    );
+    const hasRoutePermission = canAccessPath(item.path, user?.role, config, rolePermissions(user));
     const hasAlertSourcePermission =
       item.path !== '/notifications' ||
       !user?.customRoleId ||
@@ -724,11 +730,11 @@ function LayoutShell({ children }: LayoutProps) {
               aria-modal="true"
               aria-label="Menú de navegación"
               data-mobile-sidebar="true"
-              initial={{ x: -260 }}
+              initial={{ x: -280 }}
               animate={{ x: 0 }}
-              exit={{ x: -260 }}
+              exit={{ x: -280 }}
               transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-              className="lg:hidden fixed left-0 top-0 bottom-0 w-64 bg-sidebar border-r border-sidebar-border z-50 flex flex-col"
+              className="app-mobile-drawer lg:hidden fixed left-0 top-0 bottom-0 m-3 w-64 overflow-hidden rounded-2xl border border-sidebar-border z-50 flex flex-col"
             >
               <div className="flex items-center justify-between px-4 py-3 border-b border-border">
                 <span className="font-bold text-sm text-foreground">Menú</span>
@@ -807,6 +813,8 @@ function LayoutShell({ children }: LayoutProps) {
             />
           </div>
 
+          <InstallAppButton />
+
           {/* Empresa selector (desktop) */}
           <div className="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-background text-xs font-medium text-muted-foreground">
             <Building2 size={14} className="text-primary" />
@@ -827,7 +835,7 @@ function LayoutShell({ children }: LayoutProps) {
           )}
 
           {/* POS shortcut is visible only if the current role is authorized. */}
-          {canAccessPath('/pos', user?.role, config, user?.customRoleId ? (user.permissions ?? []) : undefined) && (
+          {canAccessPath('/pos', user?.role, config, rolePermissions(user)) && (
             <button
               onClick={() => navigate('/pos')}
               className="p-2 rounded-full hover:bg-accent text-muted-foreground hover:text-primary transition-colors"
@@ -866,10 +874,23 @@ function LayoutShell({ children }: LayoutProps) {
 
         {/* Content: cada pantalla se monta al navegar y sus tarjetas/bloques entran animados */}
         <main ref={mainRef} className="flex-1 overflow-y-auto">
+          {databaseConnected === false && (
+            <div
+              role="status"
+              className="flex items-center justify-center gap-2 border-b border-amber-300/60 bg-amber-50 px-4 py-2 text-center text-xs font-medium text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/60 dark:text-amber-100"
+            >
+              <WifiOff size={14} className="shrink-0" aria-hidden="true" />
+              <span>
+                Sin conexión: ves los últimos datos guardados en este equipo. Las ventas y las acciones del día a día se
+                guardan aquí y se envían solas al volver internet; lo demás necesita conexión.
+              </span>
+            </div>
+          )}
           <div
             className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 ${hideGlobalMobileNav ? 'pb-0' : 'pb-24'} lg:pb-6`}
           >
             <PlanStatusBanner />
+            {user && <OfflinePending userId={user.id} />}
             {children}
           </div>
         </main>
@@ -954,7 +975,7 @@ function LayoutShell({ children }: LayoutProps) {
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
               transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-              className="lg:hidden fixed bottom-0 left-0 right-0 max-h-[85vh] overflow-y-auto bg-sidebar border-t border-sidebar-border z-50 rounded-t-2xl pb-safe"
+              className="app-mobile-drawer lg:hidden fixed bottom-0 left-0 right-0 max-h-[85vh] overflow-y-auto border-t border-sidebar-border z-50 rounded-t-2xl pb-safe"
             >
               <div className="p-4">
                 <div className="w-10 h-1 bg-border rounded-full mx-auto mb-4" />

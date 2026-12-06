@@ -9,6 +9,13 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 ## [Unreleased]
 
 ### Added
+- Sincronización 4 con el prototipo: la app web abre y muestra los últimos
+  datos guardados aunque no haya internet; las operaciones de cada negocio
+  (entradas, salidas, ajustes, compras, pedidos, citas, hotel, etc.) quedan en
+  una cola y se envían al volver la conexión, y el servidor las aplica una sola
+  vez (migración 017); la app web se puede instalar; elegir un plan en la
+  página de inicio lleva hasta el pago; los empleados se asignan por negocio;
+  prueba de aislamiento entre negocios sobre todas las rutas de la API.
 - Sincronización 3 con el prototipo: contraseñas seguras, sesión que se
   renueva con el uso, «mantener sesión iniciada» (30 días), aceptación de los
   Términos y la Política de datos (páginas `/terminos` y `/privacidad`,
@@ -74,6 +81,8 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 - El resumen de bodega ya no responde error 500.
 
 ### Security
+- `@grpc/grpc-js` 1.14.7 (vía Firebase) y `websocket-driver` 0.8.3: `npm audit`
+  queda sin vulnerabilidades de producción (PEN-09 parcial).
 - react-router 7.18.7 corrige sus vulnerabilidades altas (PEN-09 parcial).
 
 ### Removed

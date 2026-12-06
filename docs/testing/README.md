@@ -164,6 +164,19 @@ activa el plan Empresarial por un año en cada negocio demo que aún no tenga su
 | `passwordRules.test.ts`, `Register.test.tsx`, `SessionGuards.test.tsx` | Requisitos de contraseña, registro con términos y aviso antes del cierre de sesión |
 | `offlineSales.test.ts`, `WelcomeTour.test.tsx` | Cola de ventas sin conexión y tutorial de bienvenida |
 
+## Pruebas agregadas en la Sincronización 4
+
+| Archivo | Cubre |
+|---|---|
+| `test_aislamiento_negocios.py` | Recorre todas las rutas de la API con el usuario de otro negocio: ninguna deja ver ni cambiar datos ajenos |
+| `test_empleado_por_negocio.py` | Un empleado solo trabaja en los negocios donde está asignado |
+| `test_operaciones_reenviadas.py` | Una operación reenviada con la misma `Idempotency-Key` se aplica una sola vez y devuelve la misma respuesta |
+| `offlineQueue.test.ts`, `savedReads.test.ts`, `offlineSales.test.ts` | Cola de operaciones sin conexión y pantallas con los últimos datos guardados |
+| `installApp.test.ts`, `InstallApp.test.tsx`, `Downloads.test.tsx` | Botón para instalar la app web |
+| `chosenPlan.test.ts`, `Subscription.test.tsx`, `Register.test.tsx` | El plan elegido en la página de inicio llega hasta la suscripción |
+| `Notifications.test.tsx`, `Notifications.partial.test.tsx`, `reportChart.test.ts` | Alertas y gráficos de reportes |
+| `restaurantPedidosRepository.test.ts`, `sharedPedidosRepository.test.ts` | Pedidos del restaurante sin Firebase cargado |
+
 Para correr el backend sobre PostgreSQL (una base nueva por prueba; la CI lo
 hace con PostgreSQL 17):
 

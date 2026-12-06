@@ -64,5 +64,10 @@
     "typescript": "5.7.3",
     "vite": "6.3.5",
     "vitest": "^3.2.7"
+  },
+  "overrides": {
+    "@firebase/firestore": {
+      "@grpc/grpc-js": "1.14.7"
+    }
   }
 }
