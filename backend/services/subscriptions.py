@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import calendar
 import logging
 import re
 import secrets
@@ -10,18 +11,17 @@ from datetime import datetime, timedelta, timezone
 from fastapi import HTTPException
 
 from backend.core.config import NO_PLAN, NO_PLAN_ID, SUBSCRIPTION_PLANS
-from backend.core.db import timestamp_iso
-from backend.core.plans import PLAN_IN_FORCE_STATES, effective_plan_id, parse_utc, plan_record
+from backend.core.db import connection, timestamp_iso
+from backend.core.plans import GRACE_DAYS, PLAN_IN_FORCE_STATES, effective_plan_id, parse_utc, plan_record
 from backend.services import mercadopago as mp
+from backend.services.billing_emails import queue_billing_email
 
 logger = logging.getLogger("manager_stock.subscriptions")
 
-# Días que suma cada cobro mensual verificado.
-BILLING_PERIOD_DAYS = 30
 CHECKOUT_INTENT_HOURS = 48
 MP_RECORDED_BY = "mercadopago"
 
-__all__ = ["PLAN_IN_FORCE_STATES", "new_intent", "register_own_preapproval", "sync_payment", "BILLING_PERIOD_DAYS", "subscription_for_business", "apply_verified_payment",
+__all__ = ["PLAN_IN_FORCE_STATES", "new_intent", "register_own_preapproval", "sync_payment", "add_month", "subscription_for_business", "apply_verified_payment",
            "last_payment", "trial_available", "create_checkout_intent", "sync_preapproval", "sync_authorized_payment"]
 
 
@@ -31,6 +31,17 @@ def _now() -> datetime:
 
 def _iso(value: datetime) -> str:
     return value.isoformat(timespec="seconds")
+
+
+def add_month(start: datetime, billing_day: int | None = None) -> datetime:
+    """Un mes calendario después, como cobra Mercado Pago. billing_day conserva el día (31 ene → 28 feb → 31 mar)."""
+    year, month = (start.year + 1, 1) if start.month == 12 else (start.year, start.month + 1)
+    day = min(billing_day or start.day, calendar.monthrange(year, month)[1])
+    return start.replace(year=year, month=month, day=day)
+
+
+def plan_in_force(row: sqlite3.Row) -> str:
+    return effective_plan_id(row["plan_id"], row["status"], row["expires_at"], cancelled_at=row["cancelled_at"])
 
 
 def _row(conn: sqlite3.Connection, business_id: str) -> sqlite3.Row:
@@ -51,7 +62,7 @@ def trial_available(conn: sqlite3.Connection, business_id: str) -> bool:
 
 def subscription_for_business(conn: sqlite3.Connection, business_id: str) -> dict:
     row = _row(conn, business_id)
-    effective = effective_plan_id(row["plan_id"], row["status"], row["expires_at"])
+    effective = plan_in_force(row)
     if effective == NO_PLAN_ID and row["plan_id"] in SUBSCRIPTION_PLANS and row["status"] in PLAN_IN_FORCE_STATES:
         # El plan venció: se normaliza el registro (falla cerrado ante fechas inválidas).
         now = _iso(_now())
@@ -65,12 +76,17 @@ def subscription_for_business(conn: sqlite3.Connection, business_id: str) -> dic
     pending = SUBSCRIPTION_PLANS.get(row["pending_plan_id"]) if row["pending_plan_id"] else None
     trial_end = parse_utc(row["trial_ends_at"])
     on_trial = bool(trial_end and effective != NO_PLAN_ID and trial_end > _now())
+    expires = parse_utc(row["expires_at"])
+    in_grace = bool(effective != NO_PLAN_ID and expires and expires <= _now())
     return {
         "businessId": business_id, "plan": plan, "status": row["status"], "pendingPlan": pending,
         "inForce": effective != NO_PLAN_ID, "features": list(plan["features"]),
         "onTrial": on_trial, "trialEndsAt": timestamp_iso(row["trial_ends_at"]) if on_trial else None,
         "trialAvailable": trial_available(conn, business_id),
         "mercadoPagoLinked": bool(row["mp_preapproval_id"]),
+        "inGrace": in_grace, "graceEndsAt": _iso(expires + timedelta(days=GRACE_DAYS)) if in_grace else None,
+        "cancelledAt": timestamp_iso(row["cancelled_at"]) if effective != NO_PLAN_ID else None,
+        "paymentFailedAt": timestamp_iso(row["payment_failed_at"]),
         "startedAt": timestamp_iso(row["started_at"]), "expiresAt": timestamp_iso(row["expires_at"]) if row["expires_at"] else None,
         "updatedAt": timestamp_iso(row["updated_at"]),
     }
@@ -78,7 +94,7 @@ def subscription_for_business(conn: sqlite3.Connection, business_id: str) -> dic
 
 def last_payment(conn: sqlite3.Connection, business_id: str) -> dict | None:
     row = conn.execute(
-        "SELECT plan_id,amount_cop,payment_reference,period_start,period_end,created_at FROM subscription_payments WHERE business_id=? ORDER BY created_at DESC, rowid DESC LIMIT 1",
+        "SELECT plan_id,amount_cop,payment_reference,period_start,period_end,created_at FROM subscription_payments WHERE business_id=? AND refunded_at IS NULL ORDER BY created_at DESC, rowid DESC LIMIT 1",
         (business_id,),
     ).fetchone()
     if not row:
@@ -91,8 +107,8 @@ def apply_verified_payment(conn: sqlite3.Connection, business_id: str, plan_id: 
                            amount_cop: int | None = None) -> dict:
     """Registra un cobro verificado y extiende la vigencia. Debe llamarse dentro de una transacción.
 
-    Si el negocio ya tiene ese mismo plan vigente, el nuevo periodo empieza cuando vence
-    el actual (pagar antes de tiempo, o al terminar la prueba, no hace perder días). Si es
+    Si el negocio ya tiene ese mismo plan vigente (o está en días de gracia), el nuevo mes empieza
+    cuando vence el actual: pagar antes no hace perder días y pagar tarde no los regala. Si es
     otro plan o no hay vigencia, empieza ahora.
     """
     plan = SUBSCRIPTION_PLANS.get(plan_id)
@@ -110,10 +126,10 @@ def apply_verified_payment(conn: sqlite3.Connection, business_id: str, plan_id: 
     row = conn.execute("SELECT * FROM business_subscriptions WHERE business_id=?", (business_id,)).fetchone()
     now = _now()
     current_expiry = parse_utc(row["expires_at"])
-    same_plan_in_force = (row["plan_id"] == plan_id and row["status"] in PLAN_IN_FORCE_STATES
-                          and current_expiry is not None and current_expiry > now)
+    same_plan_in_force = current_expiry is not None and plan_in_force(row) == plan_id
     period_start = current_expiry if same_plan_in_force else now
-    period_end = period_start + timedelta(days=BILLING_PERIOD_DAYS)
+    billing_day = (row["billing_day"] if same_plan_in_force else None) or period_start.day
+    period_end = add_month(period_start, billing_day)
     started_at = row["started_at"] if same_plan_in_force else _iso(now)
     # Si había otra solicitud pendiente distinta a este plan, se conserva.
     keep_pending = row["pending_plan_id"] if row["pending_plan_id"] and row["pending_plan_id"] != plan_id else None
@@ -124,9 +140,11 @@ def apply_verified_payment(conn: sqlite3.Connection, business_id: str, plan_id: 
          _iso(period_start), _iso(period_end), recorded_by),
     )
     conn.execute(
-        "UPDATE business_subscriptions SET plan_id=?,status=?,pending_plan_id=?,started_at=?,expires_at=?,trial_ends_at=NULL,updated_at=? WHERE business_id=?",
-        (plan_id, "pending_payment" if keep_pending else "active", keep_pending, started_at, _iso(period_end), _iso(now), business_id),
+        "UPDATE business_subscriptions SET plan_id=?,status=?,pending_plan_id=?,started_at=?,expires_at=?,trial_ends_at=NULL,billing_day=?,"
+        "cancelled_at=NULL,payment_failed_at=NULL,updated_at=? WHERE business_id=?",
+        (plan_id, "pending_payment" if keep_pending else "active", keep_pending, started_at, _iso(period_end), billing_day, _iso(now), business_id),
     )
+    queue_billing_email(conn, business_id, "payment_approved", reference_key, plan=plan["name"], amount=amount_cop if amount_cop is not None else plan["priceCOP"], until=period_end)
     return {"planId": plan_id, "paymentReference": reference, "periodStart": _iso(period_start),
             "periodEnd": _iso(period_end), "extendedFromPreviousExpiry": same_plan_in_force}
 
@@ -144,13 +162,14 @@ def create_checkout_intent(conn: sqlite3.Connection, business_id: str, plan_id: 
     return {"id": intent_id, "url": mp.checkout_url(link, intent_id), "withTrial": with_trial}
 
 
-def new_intent(conn: sqlite3.Connection, business_id: str, plan_id: str, with_trial: bool, created_by: str | None) -> str:
+def new_intent(conn: sqlite3.Connection, business_id: str, plan_id: str, with_trial: bool, created_by: str | None, channel: str = "link") -> str:
     """Intento de pago: su id aleatorio viaja como external_reference y liga el pago a este negocio y plan."""
     intent_id = "CHK" + secrets.token_hex(16)
     now = _now()
     conn.execute(
-        "INSERT INTO subscription_checkout_intents (id,business_id,plan_id,with_trial,created_by,created_at,expires_at) VALUES (?,?,?,?,?,?,?)",
-        (intent_id, business_id, plan_id, int(with_trial), created_by, _iso(now), _iso(now + timedelta(hours=CHECKOUT_INTENT_HOURS))),
+        "INSERT INTO subscription_checkout_intents (id,business_id,plan_id,with_trial,created_by,created_at,expires_at,channel,amount_cop) VALUES (?,?,?,?,?,?,?,?,?)",
+        (intent_id, business_id, plan_id, int(with_trial), created_by, _iso(now), _iso(now + timedelta(hours=CHECKOUT_INTENT_HOURS)), channel,
+         SUBSCRIPTION_PLANS[plan_id]["priceCOP"]),
     )
     return intent_id
 
@@ -162,7 +181,7 @@ def open_intent(conn: sqlite3.Connection, business_id: str, plan_id: str) -> sql
     ).fetchone()
 
 
-def _intent_by_reference(conn: sqlite3.Connection, reference: object) -> sqlite3.Row | None:
+def intent_by_reference(conn: sqlite3.Connection, reference: object) -> sqlite3.Row | None:
     ref = mp.valid_id(reference)
     if not ref or not ref.startswith("CHK"):
         return None
@@ -177,27 +196,31 @@ def _amount(value: object) -> float | None:
     return number if number == number and number >= 0 else None  # descarta NaN
 
 
-def validate_preapproval(pre: dict, known: sqlite3.Row | None = None) -> dict:
+def validate_preapproval(pre: dict, known: sqlite3.Row | None = None, intent: sqlite3.Row | None = None) -> dict:
     """Comprueba que la suscripción consultada a Mercado Pago coincide con un plan nuestro.
 
-    `known` es la fila de mp_preapprovals cuando la suscripción la creó este backend (formulario
-    propio): el plan y la prueba se toman de ahí, no de lo que diga la suscripción.
+    `known` es la fila de mp_preapprovals. Si la creó este backend (formulario propio), el plan y la
+    prueba salen de ahí; si la respuesta de creación se perdió, salen del intento de pago (`intent`).
     """
     mapped = mp.plan_for_mp_plan(pre.get("preapproval_plan_id"))
     if not mapped and known is not None and known["plan_id"] in SUBSCRIPTION_PLANS and known["created_here"]:
         mapped = (known["plan_id"], bool(known["has_trial"]))
+    if not mapped and known is None and intent is not None and intent["channel"] == "card" and not pre.get("preapproval_plan_id"):
+        mapped = (intent["plan_id"], bool(intent["with_trial"]))
     if not mapped:
         raise HTTPException(422, "La suscripción de Mercado Pago no corresponde a ningún plan configurado de Manager Stock.")
     plan_id, link_with_trial = mapped
-    plan = SUBSCRIPTION_PLANS[plan_id]
+    # Quien ya estaba suscrito conserva el precio con el que se suscribió aunque el plan suba.
+    expected = (known["amount_cop"] if known is not None else None) or (intent["amount_cop"] if intent is not None and intent["plan_id"] == plan_id else None) \
+        or SUBSCRIPTION_PLANS[plan_id]["priceCOP"]
     recurring = pre.get("auto_recurring") if isinstance(pre.get("auto_recurring"), dict) else {}
     amount = _amount(recurring.get("transaction_amount"))
     currency = str(recurring.get("currency_id") or "").upper()
-    if currency != "COP" or amount is None or abs(amount - plan["priceCOP"]) > 0.5:
+    if currency != "COP" or amount is None or abs(amount - expected) > 0.5:
         raise HTTPException(422, "El valor o la moneda de la suscripción de Mercado Pago no coincide con el plan.")
     has_trial = bool(recurring.get("free_trial")) or link_with_trial
     payer = mp.payer_key(pre.get("payer_id"))
-    return {"id": str(pre["id"]), "planId": plan_id, "mpPlanId": str(pre.get("preapproval_plan_id")), "status": str(pre.get("status") or ""),
+    return {"id": str(pre["id"]), "planId": plan_id, "mpPlanId": str(pre.get("preapproval_plan_id")), "status": mp.normal_status(pre.get("status")),
             "amountCOP": int(round(amount)), "hasTrial": has_trial, "payerKey": payer, "externalReference": pre.get("external_reference")}
 
 
@@ -207,18 +230,34 @@ def _grant_trial(conn: sqlite3.Connection, business_id: str, info: dict) -> bool
         return False
     if info["payerKey"] and conn.execute("SELECT 1 FROM subscription_trials WHERE payer_key=?", (info["payerKey"],)).fetchone():
         return False  # esa cuenta de Mercado Pago ya usó la prueba en otro negocio
-    row = _row(conn, business_id)
-    if effective_plan_id(row["plan_id"], row["status"], row["expires_at"]) != NO_PLAN_ID:
+    if plan_in_force(_row(conn, business_id)) != NO_PLAN_ID:
         return False  # la prueba es para quien no tiene plan; con plan vigente se espera el cobro
     now = _now()
     ends = now + timedelta(days=plan["trialDays"])
     conn.execute("INSERT INTO subscription_trials (business_id,payer_key,preapproval_id,plan_id,granted_at,ends_at) VALUES (?,?,?,?,?,?)",
                  (business_id, info["payerKey"], info["id"], info["planId"], _iso(now), _iso(ends)))
     conn.execute(
-        "UPDATE business_subscriptions SET plan_id=?,status='active',pending_plan_id=NULL,started_at=?,expires_at=?,trial_ends_at=?,mp_preapproval_id=?,updated_at=? WHERE business_id=?",
-        (info["planId"], _iso(now), _iso(ends), _iso(ends), info["id"], _iso(now), business_id),
+        "UPDATE business_subscriptions SET plan_id=?,status='active',pending_plan_id=NULL,started_at=?,expires_at=?,trial_ends_at=?,mp_preapproval_id=?,"
+        "billing_day=?,cancelled_at=NULL,payment_failed_at=NULL,updated_at=? WHERE business_id=?",
+        (info["planId"], _iso(now), _iso(ends), _iso(ends), info["id"], ends.day, _iso(now), business_id),
     )
+    queue_billing_email(conn, business_id, "trial_started", info["id"], plan=plan["name"], amount=info["amountCOP"], until=ends)
     return True
+
+
+def request_preapproval_cancel(conn: sqlite3.Connection, preapproval_id: str | None) -> None:
+    """Deja anotado que hay que cancelarla en Mercado Pago; la conciliación reintenta hasta lograrlo."""
+    if preapproval_id:
+        conn.execute("UPDATE mp_preapprovals SET cancel_requested_at=COALESCE(cancel_requested_at,?) WHERE preapproval_id=?", (_iso(_now()), preapproval_id))
+
+
+def _link(conn: sqlite3.Connection, business_id: str, preapproval_id: str) -> str | None:
+    """Deja esta suscripción como la que renueva el plan. Devuelve la anterior, que hay que cancelar."""
+    current = _row(conn, business_id)["mp_preapproval_id"]
+    conn.execute("UPDATE business_subscriptions SET mp_preapproval_id=?,cancelled_at=NULL WHERE business_id=?", (preapproval_id, business_id))
+    previous = current if current and current != preapproval_id else None
+    request_preapproval_cancel(conn, previous)
+    return previous
 
 
 def sync_preapproval(conn: sqlite3.Connection, pre: dict, *, business_hint: str | None = None) -> dict:
@@ -230,46 +269,191 @@ def sync_preapproval(conn: sqlite3.Connection, pre: dict, *, business_hint: str 
     """
     pre_id = mp.valid_id(pre.get("id"))
     existing = conn.execute("SELECT * FROM mp_preapprovals WHERE preapproval_id=?", (pre_id,)).fetchone() if pre_id else None
-    info = validate_preapproval(pre, existing)
+    intent = intent_by_reference(conn, pre.get("external_reference"))
+    info = validate_preapproval(pre, existing, intent)
     business_id = existing["business_id"] if existing and existing["business_id"] else None
     if business_id and business_hint and business_hint != business_id:
         raise HTTPException(409, "Esa suscripción de Mercado Pago ya está asociada a otro negocio.")
     if not business_id:
-        intent = _intent_by_reference(conn, info["externalReference"])
         if intent and intent["plan_id"] == info["planId"]:
             if business_hint and business_hint != intent["business_id"]:
                 raise HTTPException(409, "Esa suscripción de Mercado Pago pertenece a otro negocio.")
             business_id = intent["business_id"]
-            conn.execute("UPDATE subscription_checkout_intents SET used_at=COALESCE(used_at,?) WHERE id=?", (_iso(_now()), intent["id"]))
+            conn.execute("UPDATE subscription_checkout_intents SET used_at=COALESCE(used_at,?),resolved_at=COALESCE(resolved_at,?) WHERE id=?",
+                         (_iso(_now()), _iso(_now()), intent["id"]))
         elif business_hint:
             business_id = business_hint
     now = _iso(_now())
+    own = bool(existing["created_here"]) if existing else bool(intent and intent["channel"] == "card")
     conn.execute(
-        """INSERT INTO mp_preapprovals (preapproval_id,business_id,plan_id,mp_plan_id,payer_key,status,amount_cop,has_trial,updated_at)
-           VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(preapproval_id) DO UPDATE SET business_id=COALESCE(mp_preapprovals.business_id,excluded.business_id),
+        """INSERT INTO mp_preapprovals (preapproval_id,business_id,plan_id,mp_plan_id,payer_key,status,amount_cop,has_trial,created_here,intent_id,updated_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(preapproval_id) DO UPDATE SET business_id=COALESCE(mp_preapprovals.business_id,excluded.business_id),
            plan_id=excluded.plan_id,mp_plan_id=excluded.mp_plan_id,payer_key=excluded.payer_key,status=excluded.status,
-           amount_cop=excluded.amount_cop,has_trial=excluded.has_trial,updated_at=excluded.updated_at""",
-        (info["id"], business_id, info["planId"], info["mpPlanId"], info["payerKey"], info["status"], info["amountCOP"], int(info["hasTrial"]), now),
+           amount_cop=excluded.amount_cop,has_trial=excluded.has_trial,intent_id=COALESCE(mp_preapprovals.intent_id,excluded.intent_id),updated_at=excluded.updated_at""",
+        (info["id"], business_id, info["planId"], info["mpPlanId"], info["payerKey"], info["status"], info["amountCOP"], int(info["hasTrial"]), int(own),
+         intent["id"] if intent and intent["business_id"] == business_id else None, now),
     )
+    outcome = {"businessId": business_id, "previousPreapproval": None, "planId": info["planId"]}
     if not business_id:
-        return {"result": "unlinked", "businessId": None, "previousPreapproval": None, "planId": info["planId"]}
+        return {**outcome, "result": "unlinked"}
 
     row = _row(conn, business_id)
-    previous = row["mp_preapproval_id"] if row["mp_preapproval_id"] and row["mp_preapproval_id"] != info["id"] else None
     if info["status"] == "authorized":
+        if existing and existing["cancel_requested_at"]:
+            return {**outcome, "result": "cancel_pending"}
+        if row["mp_preapproval_id"] == info["id"] and plan_in_force(row) == info["planId"]:
+            return {**outcome, "result": "already_linked"}
+        previous = row["mp_preapproval_id"] if row["mp_preapproval_id"] != info["id"] else None
         if _grant_trial(conn, business_id, info):
-            return {"result": "trial_started", "businessId": business_id, "previousPreapproval": previous, "planId": info["planId"]}
+            request_preapproval_cancel(conn, previous)
+            return {**outcome, "result": "trial_started", "previousPreapproval": previous}
+        if info["hasTrial"] and own:
+            # Esa cuenta ya usó la prueba: no puede quedar viva una suscripción con 30 días sin cobro.
+            request_preapproval_cancel(conn, info["id"])
+            return {**outcome, "result": "trial_refused"}
+        if existing and existing["deferred"] and plan_in_force(row) == info["planId"]:
+            # Ya tiene este plan pagado: la tarjeta empieza a cobrar cuando termine ese periodo.
+            previous = _link(conn, business_id, info["id"])
+            conn.execute("UPDATE business_subscriptions SET status='active',pending_plan_id=NULL,payment_failed_at=NULL,updated_at=? WHERE business_id=?", (now, business_id))
+            return {**outcome, "result": "renewal_scheduled", "previousPreapproval": previous}
         # Sin prueba: el plan se activa con el primer cobro aprobado (sync_authorized_payment).
-        current = effective_plan_id(row["plan_id"], row["status"], row["expires_at"])
-        if current != info["planId"]:
+        if plan_in_force(row) != info["planId"]:
             conn.execute("UPDATE business_subscriptions SET status='pending_payment',pending_plan_id=?,updated_at=? WHERE business_id=?",
                          (info["planId"], now, business_id))
-        return {"result": "awaiting_payment", "businessId": business_id, "previousPreapproval": None, "planId": info["planId"]}
+        return {**outcome, "result": "awaiting_payment"}
     if info["status"] in {"cancelled", "paused"} and row["mp_preapproval_id"] == info["id"]:
         # Se respeta el periodo ya pagado; al vencer, el negocio queda sin plan.
-        conn.execute("UPDATE business_subscriptions SET mp_preapproval_id=NULL,updated_at=? WHERE business_id=?", (now, business_id))
-        return {"result": f"preapproval_{info['status']}", "businessId": business_id, "previousPreapproval": None, "planId": info["planId"]}
-    return {"result": f"status_{info['status'] or 'unknown'}", "businessId": business_id, "previousPreapproval": None, "planId": info["planId"]}
+        conn.execute("UPDATE business_subscriptions SET mp_preapproval_id=NULL,cancelled_at=COALESCE(cancelled_at,?),updated_at=? WHERE business_id=?", (now, now, business_id))
+        return {**outcome, "result": f"preapproval_{info['status']}"}
+    return {**outcome, "result": f"status_{info['status'] or 'unknown'}"}
+
+
+# --- Pagos --------------------------------------------------------------------------
+
+def payment_reference(payment_id: str) -> str:
+    return f"MP-PAY-{payment_id}"
+
+
+def ticket_url(payment: dict) -> str | None:
+    details = payment.get("transaction_details") if isinstance(payment.get("transaction_details"), dict) else {}
+    poi = payment.get("point_of_interaction") if isinstance(payment.get("point_of_interaction"), dict) else {}
+    tx = poi.get("transaction_data") if isinstance(poi.get("transaction_data"), dict) else {}
+    url = details.get("external_resource_url") or tx.get("ticket_url")
+    return url if isinstance(url, str) and url.startswith("https://") else None
+
+
+def _record_payment(conn: sqlite3.Connection, payment: dict, payment_id: str, business_id: str, plan_id: str, preapproval_id: str | None) -> None:
+    now = _iso(_now())
+    created = parse_utc(payment.get("date_created"))
+    conn.execute(
+        """INSERT INTO mp_payments (payment_id,business_id,plan_id,preapproval_id,amount_cop,refunded_cop,method,status,status_detail,ticket_url,created_at,updated_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(payment_id) DO UPDATE SET status=excluded.status,
+           status_detail=COALESCE(excluded.status_detail,mp_payments.status_detail),refunded_cop=CASE WHEN excluded.refunded_cop>mp_payments.refunded_cop THEN excluded.refunded_cop ELSE mp_payments.refunded_cop END,
+           method=COALESCE(excluded.method,mp_payments.method),ticket_url=COALESCE(excluded.ticket_url,mp_payments.ticket_url),
+           preapproval_id=COALESCE(mp_payments.preapproval_id,excluded.preapproval_id),updated_at=excluded.updated_at""",
+        (payment_id, business_id, plan_id, preapproval_id, int(round(_amount(payment.get("transaction_amount")) or 0)),
+         int(round(_amount(payment.get("transaction_amount_refunded")) or 0)), str(payment["payment_method_id"])[:40] if payment.get("payment_method_id") else None,
+         mp.normal_status(payment.get("status")) or "unknown", str(payment["status_detail"])[:80] if payment.get("status_detail") else None,
+         ticket_url(payment), _iso(created.astimezone(timezone.utc)) if created else now, now),
+    )
+
+
+def _review(conn: sqlite3.Connection, payment_id: str, note: str) -> None:
+    conn.execute("UPDATE mp_payments SET review_note=? WHERE payment_id=?", (note, payment_id))
+
+
+def _charge_failed(conn: sqlite3.Connection, business_id: str, link: sqlite3.Row, payment_id: str) -> None:
+    """Cobro automático rechazado: se avisa al propietario. El plan sigue hasta terminar los días de gracia."""
+    paid = conn.execute("SELECT 1 FROM subscription_payments WHERE payment_reference=?", (payment_reference(payment_id),)).fetchone()
+    if link["cancel_requested_at"] or link["status"] == "cancelled" or paid:
+        return
+    # Un aviso atrasado no puede marcar como fallido a quien ya pagó después.
+    newer = conn.execute("SELECT 1 FROM mp_payments p JOIN mp_payments f ON f.payment_id=? WHERE p.preapproval_id=? AND p.status='approved' AND p.created_at>f.created_at",
+                         (payment_id, link["preapproval_id"])).fetchone()
+    if newer:
+        return
+    conn.execute("UPDATE business_subscriptions SET payment_failed_at=COALESCE(payment_failed_at,?) WHERE business_id=?", (_iso(_now()), business_id))
+    queue_billing_email(conn, business_id, "payment_failed", payment_id, plan=SUBSCRIPTION_PLANS[link["plan_id"]]["name"])
+
+
+def _apply_payment(conn: sqlite3.Connection, payment: dict, payment_id: str, business_id: str, plan_id: str, expected_cop: int, link: sqlite3.Row | None) -> dict:
+    """Camino único de todo pago de Mercado Pago, sin importar qué aviso llegó primero."""
+    outcome = {"businessId": business_id, "previousPreapproval": None, "planId": plan_id}
+    _record_payment(conn, payment, payment_id, business_id, plan_id, link["preapproval_id"] if link else None)
+    status = mp.normal_status(payment.get("status"))
+    if status in {"refunded", "charged_back"}:
+        return {**outcome, **_revoke_payment(conn, business_id, payment_id, status, str(payment.get("status_detail") or ""))}
+    if status != "approved":
+        if status == "rejected" and link:
+            _charge_failed(conn, business_id, link, payment_id)
+        return {**outcome, "result": f"payment_{status or 'unknown'}"}
+    amount = _amount(payment.get("transaction_amount"))
+    if str(payment.get("currency_id") or "").upper() != "COP" or amount is None or amount + 0.5 < expected_cop:
+        logger.warning("Pago de Mercado Pago con valor o moneda inesperados (negocio %s)", business_id)
+        _review(conn, payment_id, "El valor o la moneda no coincide con el plan.")
+        return {**outcome, "result": "amount_mismatch"}
+    applied = conn.execute("SELECT refunded_at FROM subscription_payments WHERE payment_reference=?", (payment_reference(payment_id),)).fetchone()
+    live = bool(link and link["status"] == "authorized" and not link["cancel_requested_at"])
+    if applied:
+        # El aviso del pago pudo llegar antes que el de la suscripción: falta vincularla para poder cancelarla después.
+        latest = last_payment(conn, business_id)
+        row = _row(conn, business_id)
+        if live and not row["cancelled_at"] and latest and latest["paymentReference"] == payment_reference(payment_id) and plan_in_force(row) == plan_id:
+            return {**outcome, "result": "duplicate", "previousPreapproval": _link(conn, business_id, link["preapproval_id"])}
+        return {**outcome, "result": "duplicate"}
+    if link and link["cancel_requested_at"]:
+        charged = parse_utc(payment.get("date_approved") or payment.get("date_created")) or _now()
+        if charged > parse_utc(link["cancel_requested_at"]):
+            # Cobro de una suscripción que ya mandamos cancelar: no cambia el plan; hay que devolverlo.
+            logger.error("Mercado Pago cobró una suscripción cancelada (negocio %s, pago %s)", business_id, payment_id)
+            _review(conn, payment_id, "Se cobró después de cancelar la suscripción: corresponde reembolsarlo.")
+            return {**outcome, "result": "charged_after_cancel"}
+    was_cancelled = _row(conn, business_id)["cancelled_at"]
+    apply_verified_payment(conn, business_id, plan_id, payment_reference(payment_id), MP_RECORDED_BY, int(round(amount)))
+    previous = None
+    if live:
+        previous = _link(conn, business_id, link["preapproval_id"])
+    elif link:
+        # Cobro válido de una suscripción ya cancelada (entró justo antes): suma el mes, pero no se renueva.
+        conn.execute("UPDATE business_subscriptions SET cancelled_at=? WHERE business_id=?", (was_cancelled or _iso(_now()), business_id))
+    else:
+        # Un pago de otro plan reemplaza la suscripción automática anterior (para no cobrar dos veces).
+        row = _row(conn, business_id)
+        linked = conn.execute("SELECT plan_id FROM mp_preapprovals WHERE preapproval_id=?", (row["mp_preapproval_id"],)).fetchone() if row["mp_preapproval_id"] else None
+        if linked and linked["plan_id"] != plan_id:
+            previous = row["mp_preapproval_id"]
+            request_preapproval_cancel(conn, previous)
+            conn.execute("UPDATE business_subscriptions SET mp_preapproval_id=NULL WHERE business_id=?", (business_id,))
+    return {**outcome, "result": "payment_applied", "previousPreapproval": previous}
+
+
+def _revoke_payment(conn: sqlite3.Connection, business_id: str, payment_id: str, status: str, detail: str) -> dict:
+    """Pago reembolsado o con contracargo: se quita el mes que había sumado y se detiene la renovación."""
+    if status == "charged_back" and detail == "reimbursed":
+        _review(conn, payment_id, "El contracargo se resolvió a favor de Manager Stock: revisa si hay que devolverle el mes al negocio.")
+        return {"result": "chargeback_won"}
+    if status == "refunded":
+        conn.execute("UPDATE mp_payments SET refund_status='done',review_note=NULL WHERE payment_id=?", (payment_id,))
+    paid = conn.execute("SELECT * FROM subscription_payments WHERE payment_reference=?", (payment_reference(payment_id),)).fetchone()
+    if not paid or paid["refunded_at"]:
+        return {"result": f"payment_{status}"}
+    now = _now()
+    conn.execute("UPDATE subscription_payments SET refunded_at=? WHERE id=?", (_iso(now), paid["id"]))
+    subscription_for_business(conn, business_id)  # normaliza vencimientos
+    row = _row(conn, business_id)
+    previous = None
+    expires = parse_utc(row["expires_at"])
+    start, end = parse_utc(paid["period_start"]), parse_utc(paid["period_end"])
+    # Solo quita tiempo si ese mes es parte de la vigencia actual (no un mes ya usado ni un plan reemplazado).
+    counts = bool(end > now and (not row["started_at"] or start >= parse_utc(row["started_at"])))
+    if plan_in_force(row) == paid["plan_id"] and expires and (counts or status == "charged_back"):
+        new_expiry = max(now, expires - (end - start)) if counts else expires
+        previous = row["mp_preapproval_id"]
+        request_preapproval_cancel(conn, previous)
+        conn.execute("UPDATE business_subscriptions SET expires_at=?,cancelled_at=?,mp_preapproval_id=NULL,payment_failed_at=NULL,updated_at=? WHERE business_id=?",
+                     (_iso(new_expiry), _iso(now), _iso(now), business_id))
+    queue_billing_email(conn, business_id, status, payment_id, plan=SUBSCRIPTION_PLANS[paid["plan_id"]]["name"], amount=paid["amount_cop"])
+    return {"result": f"payment_{status}", "previousPreapproval": previous}
 
 
 def sync_authorized_payment(conn: sqlite3.Connection, payment: dict) -> dict:
@@ -279,89 +463,77 @@ def sync_authorized_payment(conn: sqlite3.Connection, payment: dict) -> dict:
     if not link or not link["business_id"] or link["plan_id"] not in SUBSCRIPTION_PLANS:
         return {"result": "unlinked_preapproval", "businessId": None, "previousPreapproval": None}
     inner = payment.get("payment") if isinstance(payment.get("payment"), dict) else {}
-    status = str(inner.get("status") or "").lower()
-    if status != "approved":
-        return {"result": f"payment_{status or 'unknown'}", "businessId": link["business_id"], "previousPreapproval": None}
-    plan = SUBSCRIPTION_PLANS[link["plan_id"]]
-    amount = _amount(payment.get("transaction_amount"))
-    currency = str(payment.get("currency_id") or "").upper()
-    if currency != "COP" or amount is None or amount + 0.5 < plan["priceCOP"]:
-        logger.warning("Cobro de Mercado Pago con valor o moneda inesperados en la suscripción %s", preapproval_id)
-        return {"result": "amount_mismatch", "businessId": link["business_id"], "previousPreapproval": None}
-    payment_id = mp.valid_id(inner.get("id")) or mp.valid_id(payment.get("id"))
-    if not payment_id:
-        return {"result": "missing_payment_id", "businessId": link["business_id"], "previousPreapproval": None}
-    business_id = link["business_id"]
-    row = _row(conn, business_id)
-    previous = row["mp_preapproval_id"] if row["mp_preapproval_id"] and row["mp_preapproval_id"] != preapproval_id else None
-    try:
-        apply_verified_payment(conn, business_id, link["plan_id"], f"MP-PAY-{payment_id}", MP_RECORDED_BY, int(round(amount)))
-    except HTTPException as exc:
-        if exc.status_code == 409:
-            return {"result": "duplicate", "businessId": business_id, "previousPreapproval": None}
-        raise
-    conn.execute("UPDATE business_subscriptions SET mp_preapproval_id=? WHERE business_id=?", (preapproval_id, business_id))
-    return {"result": "payment_applied", "businessId": business_id, "previousPreapproval": previous, "planId": link["plan_id"]}
+    payment_id = mp.valid_id(inner.get("id"))
+    if not payment_id:  # cobro programado: aún no hay pago
+        return {"result": f"payment_{mp.normal_status(inner.get('status')) or 'scheduled'}", "businessId": link["business_id"], "previousPreapproval": None}
+    known = conn.execute("SELECT status FROM mp_payments WHERE payment_id=?", (payment_id,)).fetchone()
+    if known and known["status"] in {"refunded", "charged_back"}:
+        # Este recurso puede seguir diciendo «approved» después de un reembolso.
+        return {"result": "duplicate", "businessId": link["business_id"], "previousPreapproval": None}
+    charge = {"status": inner.get("status"), "status_detail": inner.get("status_detail"), "transaction_amount": payment.get("transaction_amount"),
+              "currency_id": payment.get("currency_id"), "date_created": payment.get("date_created")}
+    return _apply_payment(conn, charge, payment_id, link["business_id"], link["plan_id"], _expected_amount(link, link["plan_id"]), link)
 
 
-def register_own_preapproval(conn: sqlite3.Connection, preapproval_id: str, business_id: str, plan_id: str, with_trial: bool) -> None:
+def _expected_amount(source: sqlite3.Row, plan_id: str) -> int:
+    return source["amount_cop"] or SUBSCRIPTION_PLANS[plan_id]["priceCOP"]
+
+
+def register_own_preapproval(conn: sqlite3.Connection, preapproval_id: str, business_id: str, plan_id: str, with_trial: bool,
+                             intent_id: str | None = None, deferred: bool = False) -> None:
     """Registra una suscripción creada por este backend con el formulario propio (plan y negocio conocidos)."""
     conn.execute(
-        "INSERT INTO mp_preapprovals (preapproval_id,business_id,plan_id,has_trial,created_here,status) VALUES (?,?,?,?,1,'created') "
-        "ON CONFLICT(preapproval_id) DO NOTHING",
-        (preapproval_id, business_id, plan_id, int(with_trial)),
+        "INSERT INTO mp_preapprovals (preapproval_id,business_id,plan_id,has_trial,created_here,status,amount_cop,intent_id,deferred) VALUES (?,?,?,?,1,'created',?,?,?) "
+        "ON CONFLICT(preapproval_id) DO UPDATE SET deferred=excluded.deferred",
+        (preapproval_id, business_id, plan_id, int(with_trial), SUBSCRIPTION_PLANS[plan_id]["priceCOP"], intent_id, int(deferred)),
     )
 
 
 def sync_payment(conn: sqlite3.Connection, payment: dict) -> dict:
-    """Aplica un pago único (PSE, Efecty, tarjeta…) ya consultado en la API. Dentro de una transacción.
+    """Aplica un pago (PSE, Efecty, tarjeta o cobro de una suscripción) ya consultado en la API. Dentro de una transacción.
 
-    El negocio y el plan salen del intento de pago (external_reference), nunca del navegador.
-    Los cobros de una suscripción también llegan como "payment": su referencia MP-PAY-<id> es la
-    misma que usa sync_authorized_payment, así que nunca suman dos periodos.
+    El negocio y el plan salen del intento de pago (external_reference), nunca del navegador. Los cobros
+    de una suscripción también llegan como "payment" con la misma referencia MP-PAY-<id>: nunca suman dos meses.
     """
-    status = str(payment.get("status") or "").lower()
-    reference = mp.valid_id(payment.get("external_reference"))
-    intent = conn.execute("SELECT * FROM subscription_checkout_intents WHERE id=?", (reference,)).fetchone() if reference and reference.startswith("CHK") else None
-    if not intent or intent["plan_id"] not in SUBSCRIPTION_PLANS:
-        return {"result": "unlinked_payment", "businessId": None, "previousPreapproval": None}
-    business_id = intent["business_id"]
-    if status != "approved":
-        return {"result": f"payment_{status or 'unknown'}", "businessId": business_id, "previousPreapproval": None}
-    plan = SUBSCRIPTION_PLANS[intent["plan_id"]]
-    amount = _amount(payment.get("transaction_amount"))
-    currency = str(payment.get("currency_id") or "").upper()
-    if currency != "COP" or amount is None or amount + 0.5 < plan["priceCOP"]:
-        logger.warning("Pago de Mercado Pago con valor o moneda inesperados (negocio %s)", business_id)
-        return {"result": "amount_mismatch", "businessId": business_id, "previousPreapproval": None}
     payment_id = mp.valid_id(payment.get("id"))
     if not payment_id:
-        return {"result": "missing_payment_id", "businessId": business_id, "previousPreapproval": None}
-    row = _row(conn, business_id)
-    # Un pago de otro plan reemplaza la suscripción automática anterior (para no cobrar dos veces).
-    previous = row["mp_preapproval_id"] if row["mp_preapproval_id"] and row["plan_id"] != intent["plan_id"] else None
-    try:
-        apply_verified_payment(conn, business_id, intent["plan_id"], f"MP-PAY-{payment_id}", MP_RECORDED_BY, int(round(amount)))
-    except HTTPException as exc:
-        if exc.status_code == 409:
-            return {"result": "duplicate", "businessId": business_id, "previousPreapproval": None}
-        raise
-    conn.execute("UPDATE subscription_checkout_intents SET used_at=COALESCE(used_at,?) WHERE id=?", (_iso(_now()), intent["id"]))
-    if previous:
-        conn.execute("UPDATE business_subscriptions SET mp_preapproval_id=NULL WHERE business_id=?", (business_id,))
-    return {"result": "payment_applied", "businessId": business_id, "previousPreapproval": previous, "planId": intent["plan_id"]}
+        return {"result": "missing_payment_id", "businessId": None, "previousPreapproval": None}
+    reference = mp.valid_id(payment.get("external_reference"))
+    intent = conn.execute("SELECT * FROM subscription_checkout_intents WHERE id=?", (reference,)).fetchone() if reference and reference.startswith("CHK") else None
+    known = conn.execute("SELECT * FROM mp_payments WHERE payment_id=?", (payment_id,)).fetchone()
+    if intent and intent["plan_id"] in SUBSCRIPTION_PLANS:
+        link = conn.execute("SELECT * FROM mp_preapprovals WHERE intent_id=? AND business_id=?", (intent["id"], intent["business_id"])).fetchone()
+        outcome = _apply_payment(conn, payment, payment_id, intent["business_id"], intent["plan_id"], _expected_amount(link or intent, intent["plan_id"]), link)
+        conn.execute("UPDATE subscription_checkout_intents SET resolved_at=COALESCE(resolved_at,?) WHERE id=?", (_iso(_now()), intent["id"]))
+        if outcome["result"] == "payment_applied":
+            conn.execute("UPDATE subscription_checkout_intents SET used_at=COALESCE(used_at,?) WHERE id=?", (_iso(_now()), intent["id"]))
+        return outcome
+    if known:  # cobro de suscripción que no trae nuestra referencia (p. ej. su reembolso)
+        link = conn.execute("SELECT * FROM mp_preapprovals WHERE preapproval_id=?", (known["preapproval_id"],)).fetchone() if known["preapproval_id"] else None
+        return _apply_payment(conn, payment, payment_id, known["business_id"], known["plan_id"], known["amount_cop"], link)
+    old = conn.execute("SELECT * FROM subscription_payments WHERE payment_reference=?", (payment_reference(payment_id),)).fetchone()
+    if old:  # cobro anterior a la tabla mp_payments
+        return _apply_payment(conn, payment, payment_id, old["business_id"], old["plan_id"], old["amount_cop"], None)
+    return {"result": "unlinked_payment", "businessId": None, "previousPreapproval": None}
 
 
 def cancel_previous_preapproval(business_id: str, preapproval_id: str | None) -> bool:
-    """Cancela en Mercado Pago la suscripción anterior tras un cambio de plan (para no cobrar dos veces).
+    """Cancela en Mercado Pago una suscripción que ya no debe cobrar.
 
-    Se llama FUERA de la transacción. Un fallo se registra y no deshace la activación.
+    Se llama FUERA de la transacción. Si falla, queda anotada y la conciliación la reintenta.
     """
     if not preapproval_id or not mp.is_configured():
         return False
     try:
         mp.cancel_preapproval(preapproval_id)
-        return True
+        done = True
     except mp.MercadoPagoError:
-        logger.warning("No se pudo cancelar la suscripción anterior de Mercado Pago del negocio %s; revisar manualmente.", business_id)
-        return False
+        logger.warning("No se pudo cancelar la suscripción %s del negocio %s; se reintentará.", preapproval_id, business_id)
+        done = False
+    with connection() as conn:
+        request_preapproval_cancel(conn, preapproval_id)
+        if done:
+            conn.execute("UPDATE mp_preapprovals SET status='cancelled',updated_at=? WHERE preapproval_id=?", (_iso(_now()), preapproval_id))
+            conn.execute("UPDATE business_subscriptions SET mp_preapproval_id=NULL,cancelled_at=COALESCE(cancelled_at,?) WHERE business_id=? AND mp_preapproval_id=?",
+                         (_iso(_now()), business_id, preapproval_id))
+    return done

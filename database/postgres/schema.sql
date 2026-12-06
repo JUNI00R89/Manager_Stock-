@@ -76,6 +76,17 @@ CREATE TABLE auth_users (
   created_at TEXT NOT NULL DEFAULT ms_now()
 , hidden_nav TEXT NOT NULL DEFAULT '[]', terms_accepted_at TEXT, terms_version TEXT);
 
+CREATE TABLE billing_emails (
+    dedupe_key TEXT NOT NULL PRIMARY KEY,
+    business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+    recipient TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    body TEXT NOT NULL,
+    attempts BIGINT NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    sent_at TEXT
+);
+
 CREATE TABLE billing_profiles (
   business_id TEXT PRIMARY KEY REFERENCES businesses(id),
   profile_json TEXT NOT NULL DEFAULT '{}',
@@ -91,7 +102,7 @@ CREATE TABLE business_subscriptions (
                 started_at TEXT NOT NULL DEFAULT ms_now(),
                 expires_at TEXT,
                 updated_at TEXT NOT NULL DEFAULT ms_now()
-            , trial_ends_at TEXT, mp_preapproval_id TEXT);
+            , trial_ends_at TEXT, mp_preapproval_id TEXT, cancelled_at TEXT, payment_failed_at TEXT, billing_day BIGINT);
 
 CREATE TABLE business_type_transitions (
   id TEXT PRIMARY KEY,
@@ -141,6 +152,26 @@ CREATE TABLE hotel_rooms (
   UNIQUE(business_id, room_number)
 );
 
+CREATE TABLE mp_payments (
+    payment_id TEXT NOT NULL PRIMARY KEY,
+    business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+    plan_id TEXT NOT NULL,
+    preapproval_id TEXT,
+    amount_cop BIGINT NOT NULL DEFAULT 0,
+    refunded_cop BIGINT NOT NULL DEFAULT 0,
+    method TEXT,
+    status TEXT NOT NULL,
+    status_detail TEXT,
+    ticket_url TEXT,
+    review_note TEXT,
+    refund_requested_at TEXT,
+    refund_reason TEXT,
+    refund_status TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    checked_at TEXT
+);
+
 CREATE TABLE mp_preapprovals (
     preapproval_id TEXT PRIMARY KEY,
     business_id TEXT REFERENCES businesses(id) ON DELETE SET NULL,
@@ -152,7 +183,7 @@ CREATE TABLE mp_preapprovals (
     has_trial BIGINT NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT ms_now(),
     updated_at TEXT NOT NULL DEFAULT ms_now()
-, created_here BIGINT NOT NULL DEFAULT 0);
+, created_here BIGINT NOT NULL DEFAULT 0, intent_id TEXT, deferred BIGINT NOT NULL DEFAULT 0, cancel_requested_at TEXT, checked_at TEXT);
 
 CREATE TABLE product_categories (
   id TEXT PRIMARY KEY,
@@ -219,7 +250,7 @@ CREATE TABLE subscription_checkout_intents (
     created_at TEXT NOT NULL,
     expires_at TEXT NOT NULL,
     used_at TEXT
-);
+, channel TEXT NOT NULL DEFAULT 'link', amount_cop BIGINT, resolved_at TEXT);
 
 CREATE TABLE subscription_payments (
   rowid BIGSERIAL NOT NULL,
@@ -232,7 +263,7 @@ CREATE TABLE subscription_payments (
                 period_end TEXT NOT NULL,
                 recorded_by TEXT,
                 created_at TEXT NOT NULL DEFAULT ms_now()
-            );
+            , refunded_at TEXT);
 
 CREATE TABLE subscription_trials (
     business_id TEXT PRIMARY KEY REFERENCES businesses(id) ON DELETE CASCADE,
@@ -879,6 +910,8 @@ CREATE INDEX idx_inventory_transfer_items_transfer ON inventory_transfer_items(t
 
 CREATE INDEX idx_inventory_transfers_business ON inventory_transfers(business_id,status,created_at DESC);
 
+CREATE INDEX idx_mp_payments_business ON mp_payments(business_id, created_at DESC);
+
 CREATE INDEX idx_mp_preapprovals_business ON mp_preapprovals(business_id);
 
 CREATE INDEX idx_mp_webhook_events_resource ON mp_webhook_events(resource_id, received_at DESC);
@@ -984,3 +1017,5 @@ INSERT INTO "schema_migrations" (version, checksum) VALUES ('014_mercadopago_own
 INSERT INTO "schema_migrations" (version, checksum) VALUES ('016_session_and_terms.sql', 'd8cf2fc74894b491ef5e7f874670446a75c32f63937a5678b330ce1c7c2e223c');
 
 INSERT INTO "schema_migrations" (version, checksum) VALUES ('017_request_replays.sql', '1a3cc2f29c722d3463d487868231c4317aba0672b975a430bd7332a208425a54');
+
+INSERT INTO "schema_migrations" (version, checksum) VALUES ('018_subscription_billing.sql', '0d2e16b57871eb1688d9b60fa8f23754673c5a2421e19e33c3d6657a29e0f6ca');

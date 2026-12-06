@@ -113,6 +113,11 @@ def verify_webhook_signature(x_signature: str | None, x_request_id: str | None, 
     return hmac.compare_digest(expected, received.lower())
 
 
+def normal_status(value: object) -> str:
+    status = str(value or "").lower()
+    return "cancelled" if status == "canceled" else status
+
+
 def payer_key(payer_id: object) -> str | None:
     """Hash del pagador: permite limitar la prueba gratis sin guardar su identificador."""
     if payer_id in (None, "", 0):
@@ -208,7 +213,22 @@ def cancel_preapproval(preapproval_id: str) -> None:
     safe = valid_id(preapproval_id)
     if not safe:
         raise MercadoPagoError("Identificador de suscripción inválido.")
-    _request("PUT", f"/preapproval/{safe}", json={"status": "cancelled"})
+    try:
+        body = _request("PUT", f"/preapproval/{safe}", json={"status": "cancelled"})
+    except MercadoPagoRejected:
+        # La documentación usa «canceled» y la API ha usado «cancelled». También puede estar ya cancelada.
+        if normal_status(get_preapproval(safe).get("status")) == "cancelled":
+            return
+        body = _request("PUT", f"/preapproval/{safe}", json={"status": "canceled"})
+    if normal_status(body.get("status")) != "cancelled" and normal_status(get_preapproval(safe).get("status")) != "cancelled":
+        raise MercadoPagoError("Mercado Pago no confirmó la cancelación.")
+
+
+def update_preapproval_card(preapproval_id: str, card_token_id: str) -> dict:
+    safe = valid_id(preapproval_id)
+    if not safe:
+        raise MercadoPagoError("Identificador de suscripción inválido.")
+    return _request("PUT", f"/preapproval/{safe}", json={"card_token_id": card_token_id})
 
 
 def create_preapproval(body: dict) -> dict:
@@ -235,3 +255,44 @@ def get_payment(payment_id: str) -> dict:
     if str(body.get("id")) != safe:
         raise MercadoPagoError("Mercado Pago devolvió otro pago.")
     return body
+
+
+def search_payments(external_reference: str) -> list[dict]:
+    safe = valid_id(external_reference)
+    if not safe:
+        return []
+    results = _request("GET", "/v1/payments/search", params={"external_reference": safe, "limit": 50}).get("results")
+    return [p for p in results if isinstance(p, dict) and str(p.get("external_reference")) == safe] if isinstance(results, list) else []
+
+
+def search_preapprovals(external_reference: str) -> list[dict]:
+    safe = valid_id(external_reference)
+    if not safe:
+        return []
+    results = _request("GET", "/preapproval/search", params={"external_reference": safe, "limit": 20}).get("results")
+    return [p for p in results if isinstance(p, dict) and str(p.get("external_reference")) == safe] if isinstance(results, list) else []
+
+
+def cancel_payment(payment_id: str) -> dict:
+    """Anula un pago que sigue pendiente (p. ej. un comprobante de Efecty sin pagar)."""
+    safe = valid_id(payment_id)
+    if not safe:
+        raise MercadoPagoError("Identificador de pago inválido.")
+    return _request("PUT", f"/v1/payments/{safe}", json={"status": "cancelled"}, idempotency_key=f"cancel-{safe}")
+
+
+def refund_payment(payment_id: str, idempotency_key: str) -> dict:
+    """Reembolso total: sin «amount» Mercado Pago devuelve todo el pago."""
+    safe = valid_id(payment_id)
+    if not safe:
+        raise MercadoPagoError("Identificador de pago inválido.")
+    return _request("POST", f"/v1/payments/{safe}/refunds", json={}, idempotency_key=idempotency_key)
+
+
+def chargeback_payments(chargeback_id: str) -> list[str]:
+    safe = valid_id(chargeback_id)
+    if not safe:
+        raise MercadoPagoError("Identificador de contracargo inválido.")
+    payments = _request("GET", f"/v1/chargebacks/{safe}").get("payments")
+    ids = [p.get("id") if isinstance(p, dict) else p for p in payments] if isinstance(payments, list) else []
+    return [i for i in map(valid_id, ids) if i]

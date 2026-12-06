@@ -27,6 +27,7 @@ from backend.core import config, rate_limit  # noqa: E402
 from backend.main import app  # noqa: E402
 from backend.routers import subscriptions as subs_router  # noqa: E402
 from backend.services import mercadopago as mp  # noqa: E402
+from backend.services.subscriptions import add_month  # noqa: E402
 
 PASSWORD = "PruebaSegura123!"
 SECRET = "secreto-webhook-de-prueba"
@@ -206,7 +207,7 @@ def check_pse_month(world: World) -> None:
     assert world.webhook("payment", pay_id).json()["result"] == "payment_applied"
     current = world.current(owner)
     assert current["plan"]["id"] == "business" and not current["mercadoPagoLinked"]
-    assert close_to(current["expiresAt"], datetime.now(timezone.utc) + timedelta(days=30))
+    assert close_to(current["expiresAt"], add_month(datetime.now(timezone.utc)))
     assert world.webhook("payment", pay_id).json()["result"] == "duplicate"
     assert world.current(owner)["expiresAt"] == current["expiresAt"]
 
@@ -215,7 +216,7 @@ def check_pse_month(world: World) -> None:
     subs_router.checkouts_by_business.reset()
     again = world.pay(owner, "business", {**PSE_FORM, "payment_method_id": "efecty", "financial_institution": None})
     assert again.status_code == 200 and again.json()["mercadoPagoResult"] == "payment_applied", again.text
-    assert close_to(world.current(owner)["expiresAt"], datetime.fromisoformat(current["expiresAt"].replace("Z", "+00:00")) + timedelta(days=30))
+    assert close_to(world.current(owner)["expiresAt"], add_month(datetime.fromisoformat(current["expiresAt"].replace("Z", "+00:00")), datetime.now(timezone.utc).day))
 
 
 def check_payment_validation(world: World) -> None:

@@ -16,6 +16,7 @@ from backend.core.db import audit, connection
 from backend.core.plans import FEATURE_LABELS, PLAN_IN_FORCE_STATES, parse_utc
 from backend.core.rate_limit import SlidingWindowLimiter, client_ip, too_many_attempts
 from backend.services import mercadopago as mp
+from backend.services import subscription_billing as billing
 from backend.services.subscriptions import (
     apply_verified_payment,
     cancel_previous_preapproval,
@@ -29,6 +30,8 @@ from backend.services.subscriptions import (
     sync_payment,
     sync_preapproval,
     trial_available,
+    intent_by_reference,
+    ticket_url,
     validate_preapproval,
 )
 
@@ -72,7 +75,8 @@ def get_subscription_features():
     with connection() as conn:
         sub = subscription_for_business(conn, current_business_id())
     return {"planId": sub["plan"]["id"], "planName": sub["plan"]["name"], "inForce": sub["inForce"], "features": sub["features"],
-            "onTrial": sub["onTrial"], "trialEndsAt": sub["trialEndsAt"], "expiresAt": sub["expiresAt"], "status": sub["status"]}
+            "onTrial": sub["onTrial"], "trialEndsAt": sub["trialEndsAt"], "expiresAt": sub["expiresAt"], "status": sub["status"], "mercadoPagoLinked": sub["mercadoPagoLinked"],
+            "inGrace": sub["inGrace"], "graceEndsAt": sub["graceEndsAt"], "cancelledAt": sub["cancelledAt"], "paymentFailedAt": sub["paymentFailedAt"]}
 
 
 class SubscriptionSelectionPayload(BaseModel):
@@ -140,7 +144,7 @@ def confirm_mercadopago_return(payload: MercadoPagoConfirmationPayload):
         conn.execute("BEGIN IMMEDIATE")
         try:
             linked = conn.execute("SELECT * FROM mp_preapprovals WHERE preapproval_id=?", (mp.valid_id(pre.get("id")),)).fetchone()
-            info = validate_preapproval(pre, linked)
+            info = validate_preapproval(pre, linked, intent_by_reference(conn, pre.get("external_reference")))
             if not (linked and linked["business_id"] == business_id):
                 intent = open_intent(conn, business_id, info["planId"])
                 if not intent:
@@ -188,6 +192,8 @@ def _email_field():
 
 checkouts_by_business = SlidingWindowLimiter(10, 3600)
 TRIAL_ALREADY_USED = "TRIAL_ALREADY_USED"
+# La solicitud pudo llegar a Mercado Pago aunque no recibiéramos la respuesta: no se invita a pagar otra vez.
+UNCONFIRMED_PAYMENT = "Mercado Pago no respondió a tiempo. Espera unos minutos y revisa tu plan antes de intentar otra vez: si el pago entró, se activa solo."
 
 
 def _own_checkout_ready() -> bool:
@@ -204,7 +210,8 @@ def checkout_config():
             "plans": [{"id": p["id"], "name": p["name"], "priceCOP": p["priceCOP"], "trialDays": p["trialDays"]} for p in SUBSCRIPTION_PLANS.values()]}
 
 
-def _start_own_checkout(plan_id: str, with_trial_requested: bool) -> tuple[dict, str, str, bool]:
+def _start_own_checkout(plan_id: str, channel: str, with_trial_requested: bool = False) -> tuple[dict, str, str, bool, datetime | None]:
+    """Valida y crea el intento. Devuelve plan, negocio, intento, si lleva prueba y la fecha del primer cobro si se aplaza."""
     identity = _require_owner()
     business_id = current_business_id()
     if not _own_checkout_ready():
@@ -214,18 +221,23 @@ def _start_own_checkout(plan_id: str, with_trial_requested: bool) -> tuple[dict,
         raise too_many_attempts(wait, "Demasiados intentos de pago seguidos.")
     plan = SUBSCRIPTION_PLANS[plan_id]
     with connection() as conn:
-        conn.execute("BEGIN IMMEDIATE")
-        try:
-            current = subscription_for_business(conn, business_id)
-            if current["inForce"] and current["plan"]["id"] == plan_id and current["mercadoPagoLinked"]:
-                raise HTTPException(409, f"Tu plan {plan['name']} ya se renueva automáticamente con Mercado Pago.")
-            with_trial = bool(with_trial_requested and plan["trialDays"] and trial_available(conn, business_id) and not current["inForce"])
-            intent_id = new_intent(conn, business_id, plan_id, with_trial, identity["id"])
-            conn.commit()
-        except BaseException:
-            conn.rollback()
-            raise
-    return plan, business_id, intent_id, with_trial
+        seen = billing.ensure_nothing_in_flight(conn, business_id)
+    billing.clear_unfinished_checkouts(business_id, plan_id)
+
+    def start(conn):
+        billing.ensure_nothing_in_flight(conn, business_id, seen)
+        current = subscription_for_business(conn, business_id)
+        same_plan = current["inForce"] and current["plan"]["id"] == plan_id
+        if same_plan and current["mercadoPagoLinked"]:
+            raise HTTPException(409, f"Tu plan {plan['name']} ya se renueva automáticamente con Mercado Pago.")
+        with_trial = bool(with_trial_requested and plan["trialDays"] and trial_available(conn, business_id) and not current["inForce"])
+        # Ya pagó este mes: la tarjeta empieza a cobrar cuando termine, no hoy.
+        expires = parse_utc(current["expiresAt"])
+        first_charge = expires if channel == "card" and same_plan and expires and expires > datetime.now(timezone.utc) + timedelta(hours=1) else None
+        return new_intent(conn, business_id, plan_id, with_trial, identity["id"], channel), with_trial, first_charge
+
+    intent_id, with_trial, first_charge = billing.in_transaction(start)
+    return plan, business_id, intent_id, with_trial, first_charge
 
 
 class CardSubscriptionPayload(BaseModel):
@@ -238,28 +250,34 @@ class CardSubscriptionPayload(BaseModel):
 @router.post("/api/subscription/card")
 def subscribe_with_card(payload: CardSubscriptionPayload):
     """Suscripción con renovación automática a tarjeta, creada desde el formulario propio."""
-    plan, business_id, intent_id, with_trial = _start_own_checkout(payload.planId, payload.useTrial)
+    plan, business_id, intent_id, with_trial, first_charge = _start_own_checkout(payload.planId, "card", payload.useTrial)
     recurring: dict = {"frequency": 1, "frequency_type": "months", "transaction_amount": plan["priceCOP"], "currency_id": "COP"}
     if with_trial:
         # La prueba se implementa retrasando el primer cobro: Mercado Pago valida la tarjeta hoy y cobra en 30 días.
-        start = datetime.now(timezone.utc) + timedelta(days=plan["trialDays"])
-        recurring["start_date"] = start.strftime("%Y-%m-%dT%H:%M:%S.000Z")
+        first_charge = datetime.now(timezone.utc) + timedelta(days=plan["trialDays"])
+    if first_charge:
+        recurring["start_date"] = first_charge.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
     body = {"reason": f"Manager Stock · {plan['name']}", "external_reference": intent_id, "payer_email": str(payload.payerEmail),
             "card_token_id": payload.cardTokenId, "auto_recurring": recurring, "back_url": f"{config.PUBLIC_APP_URL}/subscription",
             "status": "authorized"}
     try:
         pre = mp.create_preapproval(body)
     except mp.MercadoPagoRejected as exc:
+        billing.resolve_intent(intent_id)
         raise HTTPException(422, "Mercado Pago no aceptó la tarjeta. Revisa los datos o intenta con otra.") from exc
     except mp.MercadoPagoError as exc:
-        raise HTTPException(502, "No fue posible comunicarse con Mercado Pago. No se hizo ningún cobro; intenta de nuevo.") from exc
+        raise HTTPException(502, UNCONFIRMED_PAYMENT) from exc
     pre_id = str(pre["id"])
     with connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
         try:
-            register_own_preapproval(conn, pre_id, business_id, payload.planId, with_trial)
-            conn.execute("UPDATE subscription_checkout_intents SET used_at=? WHERE id=?", (datetime.now(timezone.utc).isoformat(timespec="seconds"), intent_id))
+            register_own_preapproval(conn, pre_id, business_id, payload.planId, with_trial, intent_id, deferred=bool(first_charge and not with_trial))
+            now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            conn.execute("UPDATE subscription_checkout_intents SET used_at=?,resolved_at=? WHERE id=?", (now, now, intent_id))
             outcome = sync_preapproval(conn, pre, business_hint=business_id)
+            # «already_linked»: el aviso de Mercado Pago llegó antes que su respuesta y ya activó la prueba.
+            if with_trial and outcome["result"] == "already_linked":
+                outcome = {**outcome, "result": "trial_started"}
             trial_refused = with_trial and outcome["result"] != "trial_started"
             if not trial_refused:
                 audit(conn, "subscription_card_checkout", "subscription", business_id, {"planId": payload.planId, "result": outcome["result"]})
@@ -326,7 +344,7 @@ class OneTimePaymentPayload(BaseModel):
 @router.post("/api/subscription/payment")
 def pay_one_month(payload: OneTimePaymentPayload, request: Request):
     """Pago de un mes con PSE (incluye Nequi y billeteras de bancos), Efecty o tarjeta, sin renovación automática."""
-    plan, business_id, intent_id, _ = _start_own_checkout(payload.planId, False)
+    plan, business_id, intent_id, _, _ = _start_own_checkout(payload.planId, "payment")
     form = payload.formData
     payer = form.payer.model_dump(exclude_none=True, mode="json")
     body: dict = {
@@ -349,9 +367,10 @@ def pay_one_month(payload: OneTimePaymentPayload, request: Request):
     try:
         payment = mp.create_payment(body, idempotency_key=intent_id)
     except mp.MercadoPagoRejected as exc:
+        billing.resolve_intent(intent_id)
         raise HTTPException(422, "Mercado Pago no aceptó el pago. Revisa los datos o elige otro medio.") from exc
     except mp.MercadoPagoError as exc:
-        raise HTTPException(502, "No fue posible comunicarse con Mercado Pago. Intenta de nuevo en unos minutos.") from exc
+        raise HTTPException(502, UNCONFIRMED_PAYMENT) from exc
     with connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
         try:
@@ -368,13 +387,124 @@ def pay_one_month(payload: OneTimePaymentPayload, request: Request):
         cancel_previous_preapproval(business_id, outcome["previousPreapproval"])
     status = str(payment.get("status") or "")
     if status == "rejected":
-        raise HTTPException(422, "El pago fue rechazado. Revisa los datos o intenta con otro medio de pago.")
-    details = payment.get("transaction_details") if isinstance(payment.get("transaction_details"), dict) else {}
-    poi = payment.get("point_of_interaction") if isinstance(payment.get("point_of_interaction"), dict) else {}
-    tx = poi.get("transaction_data") if isinstance(poi.get("transaction_data"), dict) else {}
-    redirect = details.get("external_resource_url") or tx.get("ticket_url")
-    return {**result, "paymentStatus": status, "mercadoPagoResult": outcome["result"],
-            "redirectUrl": redirect if isinstance(redirect, str) and redirect.startswith("https://") else None}
+        raise HTTPException(422, REJECTION_MESSAGES.get(str(payment.get("status_detail") or ""), "El pago fue rechazado. Revisa los datos o intenta con otro medio de pago."))
+    return {**result, "paymentStatus": status, "mercadoPagoResult": outcome["result"], "redirectUrl": ticket_url(payment)}
+
+
+REJECTION_MESSAGES = {
+    "cc_rejected_insufficient_amount": "La tarjeta no tiene cupo o saldo suficiente. Intenta con otra o paga por PSE.",
+    "cc_rejected_bad_filled_security_code": "El código de seguridad (CVV) no es correcto.",
+    "cc_rejected_bad_filled_date": "La fecha de vencimiento no es correcta.",
+    "cc_rejected_bad_filled_card_number": "El número de la tarjeta no es correcto.",
+    "cc_rejected_bad_filled_other": "Algún dato de la tarjeta no es correcto. Revísalo e intenta de nuevo.",
+    "cc_rejected_call_for_authorize": "Tu banco pide que autorices este pago. Comunícate con él e intenta de nuevo.",
+    "cc_rejected_card_disabled": "La tarjeta no está activa. Comunícate con tu banco.",
+    "cc_rejected_duplicated_payment": "Ya hiciste un pago por este valor. Revisa tu historial antes de repetirlo.",
+    "cc_rejected_max_attempts": "Llegaste al límite de intentos con esta tarjeta. Usa otra o paga por PSE.",
+}
+
+
+# --- Administrar la suscripción ----------------------------------------------------
+
+refreshes_by_business = SlidingWindowLimiter(20, 600)
+changes_by_business = SlidingWindowLimiter(10, 3600)
+
+
+def _owner_change() -> tuple[str, str]:
+    identity = _require_owner()
+    business_id = current_business_id()
+    wait = changes_by_business.acquire(business_id)
+    if wait:
+        raise too_many_attempts(wait, "Demasiados cambios seguidos.")
+    return business_id, identity["id"]
+
+
+def _audit_owner(action: str, business_id: str, details: dict) -> None:
+    with connection() as conn:
+        audit(conn, action, "subscription", business_id, details)
+
+
+@router.get("/api/subscription/payments")
+def subscription_payments():
+    _require_owner()
+    with connection() as conn:
+        return billing.payment_history(conn, current_business_id())
+
+
+@router.post("/api/subscription/refresh")
+def refresh_subscription():
+    """Consulta Mercado Pago ahora mismo (p. ej. al volver del banco), sin esperar el webhook."""
+    _require_owner()
+    business_id = current_business_id()
+    wait = refreshes_by_business.acquire(business_id)
+    if wait:
+        raise too_many_attempts(wait, "Demasiadas consultas seguidas.")
+    if mp.is_configured():
+        try:
+            billing.refresh_business(business_id)
+        except mp.MercadoPagoError as exc:
+            raise HTTPException(502, billing.MP_UNAVAILABLE) from exc
+    with connection() as conn:
+        return subscription_for_business(conn, business_id)
+
+
+@router.post("/api/subscription/cancel")
+def cancel_subscription():
+    """Cancela la renovación automática. Conserva el plan hasta la fecha ya pagada."""
+    business_id, user_id = _owner_change()
+    result = billing.cancel_renewal(business_id)
+    _audit_owner("subscription_renewal_cancelled", business_id, {"by": user_id, "expiresAt": result["expiresAt"]})
+    return result
+
+
+@router.post("/api/subscription/cancel-pending")
+def cancel_pending_subscription():
+    """Descarta un pago o cambio de plan sin terminar. El plan vigente no cambia."""
+    business_id, user_id = _owner_change()
+    billing.cancel_pending_checkout(business_id)
+    _audit_owner("subscription_request_cancelled", business_id, {"by": user_id})
+    with connection() as conn:
+        return subscription_for_business(conn, business_id)
+
+
+class ChangeCardPayload(BaseModel):
+    cardTokenId: str = Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9]+$")
+
+
+@router.put("/api/subscription/card")
+def change_subscription_card(payload: ChangeCardPayload):
+    """Cambia la tarjeta de los próximos cobros sin cancelar la suscripción."""
+    business_id, user_id = _owner_change()
+    with connection() as conn:
+        subscription_for_business(conn, business_id)
+        row = conn.execute("SELECT mp_preapproval_id FROM business_subscriptions WHERE business_id=?", (business_id,)).fetchone()
+    if not row["mp_preapproval_id"]:
+        raise HTTPException(409, "Tu plan no tiene renovación automática. Elige pagar con tarjeta para activarla.")
+    try:
+        mp.update_preapproval_card(row["mp_preapproval_id"], payload.cardTokenId)
+    except mp.MercadoPagoRejected as exc:
+        raise HTTPException(422, "Mercado Pago no aceptó la tarjeta. Revisa los datos o intenta con otra.") from exc
+    except mp.MercadoPagoError as exc:
+        raise HTTPException(502, billing.MP_UNAVAILABLE) from exc
+    with connection() as conn:
+        conn.execute("UPDATE business_subscriptions SET payment_failed_at=NULL WHERE business_id=?", (business_id,))
+        audit(conn, "subscription_card_changed", "subscription", business_id, {"by": user_id})
+        return subscription_for_business(conn, business_id)
+
+
+class RefundRequestPayload(BaseModel):
+    paymentId: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    reason: str = Field(min_length=5, max_length=500)
+
+
+@router.post("/api/subscription/refund-request")
+def request_subscription_refund(payload: RefundRequestPayload):
+    """El propietario pide el reembolso; lo aprueba SUPERADMIN."""
+    business_id, user_id = _owner_change()
+    billing.request_refund(business_id, payload.paymentId, payload.reason.strip())
+    _audit_owner("subscription_refund_requested", business_id, {"paymentId": payload.paymentId, "by": user_id})
+    with connection() as conn:
+        return billing.payment_history(conn, business_id)
 
 
 # --- Webhook ---------------------------------------------------------------------
@@ -448,6 +578,11 @@ async def mercadopago_webhook(request: Request):
                 except BaseException:
                     conn.rollback()
                     raise
+        elif topic in {"topic_chargebacks_wh", "chargebacks"}:
+            outcome = {"result": "chargeback_unknown_payment", "businessId": None}
+            for payment_id in mp.chargeback_payments(data_id):
+                outcome = billing.refresh_payment(payment_id)
+            outcome = {**outcome, "previousPreapproval": None}  # refresh_payment ya canceló la suscripción
         elif topic == "payment":
             payment = mp.get_payment(data_id)
             with connection() as conn:
@@ -488,8 +623,9 @@ class PlatformSubscriptionActionPayload(BaseModel):
     # confirm_payment: activa la solicitud pendiente del propietario.
     # renew: registra el cobro de un periodo (o una cortesía) sin solicitud.
     # cancel_request: descarta la solicitud pendiente sin tocar el plan vigente.
+    # cancel_renewal: detiene los cobros automáticos (p. ej. un negocio suspendido).
     # link_mercadopago: asocia y sincroniza una suscripción de Mercado Pago (pagos sin asociar).
-    action: Literal["confirm_payment", "renew", "cancel_request", "link_mercadopago"]
+    action: Literal["confirm_payment", "renew", "cancel_request", "link_mercadopago", "cancel_renewal"]
     paymentReference: str | None = Field(default=None, min_length=4, max_length=120)
     planId: Literal["entrepreneur", "business", "enterprise"] | None = None
     preapprovalId: str | None = Field(default=None, min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
@@ -532,6 +668,13 @@ def platform_update_subscription(business_id: str, payload: PlatformSubscription
     if identity["role"] != "superadmin":
         raise HTTPException(403, "Solo SUPERADMIN puede gestionar solicitudes de suscripción.")
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    if payload.action == "cancel_renewal":
+        with connection() as conn:
+            if not conn.execute("SELECT 1 FROM businesses WHERE id=?", (business_id,)).fetchone():
+                raise HTTPException(404, "Negocio no encontrado.")
+        result = billing.cancel_renewal(business_id)
+        _audit_platform("subscription_renewal_cancelled", business_id, {})
+        return result
     pre = None
     payments: list[dict] = []
     if payload.action == "link_mercadopago":
@@ -587,3 +730,41 @@ def platform_update_subscription(business_id: str, payload: PlatformSubscription
     if previous:
         cancel_previous_preapproval(business_id, previous)
     return result_sub
+
+
+def _audit_platform(action: str, business_id: str, details: dict) -> None:
+    with connection() as conn:
+        conn.execute("INSERT INTO platform_audit (actor_id,action,entity_id,details) VALUES (?,?,?,?)",
+                     (current_identity()["id"], action, business_id, json.dumps(details, ensure_ascii=False)))
+
+
+@router.get("/api/platform/subscription-payments/review")
+def platform_payments_to_review():
+    """Reembolsos pedidos por los propietarios y pagos con algo por resolver."""
+    with connection() as conn:
+        return billing.payments_to_review(conn)
+
+
+@router.get("/api/platform/subscriptions/{business_id}/payments")
+def platform_business_payments(business_id: str):
+    with connection() as conn:
+        return billing.payment_history(conn, business_id)
+
+
+class PlatformRefundPayload(BaseModel):
+    paymentId: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    action: Literal["refund", "decline"]
+
+
+@router.post("/api/platform/subscriptions/{business_id}/refund")
+def platform_refund(business_id: str, payload: PlatformRefundPayload):
+    """Reembolso total de un pago de Mercado Pago, o rechazo de la solicitud del propietario."""
+    if current_identity()["role"] != "superadmin":
+        raise HTTPException(403, "Solo SUPERADMIN puede reembolsar pagos.")
+    if payload.action == "decline":
+        billing.decline_refund(business_id, payload.paymentId)
+        result = "declined"
+    else:
+        result = billing.refund(business_id, payload.paymentId)
+    _audit_platform(f"subscription_refund_{result}", business_id, {"paymentId": payload.paymentId})
+    return {"result": result}

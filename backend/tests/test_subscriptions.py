@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT))
 from fastapi.testclient import TestClient  # noqa: E402
 from backend.core import rate_limit  # noqa: E402
 from backend.main import app, connection, hash_password  # noqa: E402
+from backend.services.subscriptions import add_month  # noqa: E402
 
 PASSWORD = "PruebaSegura123!"
 
@@ -59,7 +60,7 @@ class World:
     @staticmethod
     def set_expiry(business_id: str, when: datetime) -> None:
         with connection() as conn:
-            conn.execute("UPDATE business_subscriptions SET expires_at=? WHERE business_id=?", (when.isoformat(timespec="seconds"), business_id))
+            conn.execute("UPDATE business_subscriptions SET expires_at=?,billing_day=? WHERE business_id=?", (when.isoformat(timespec="seconds"), when.day, business_id))
 
 
 def check_first_payment(world: World) -> None:
@@ -71,7 +72,7 @@ def check_first_payment(world: World) -> None:
     assert response.status_code == 200, response.text
     active = response.json()
     assert active["plan"]["id"] == "business" and active["status"] == "active"
-    assert close_to(active["expiresAt"], datetime.now(timezone.utc) + timedelta(days=30))
+    assert close_to(active["expiresAt"], add_month(datetime.now(timezone.utc)))
 
 
 def check_early_renewal_keeps_plan_and_days(world: World) -> None:
@@ -87,7 +88,7 @@ def check_early_renewal_keeps_plan_and_days(world: World) -> None:
 
     renewed = world.platform(business, action="confirm_payment", paymentReference="MP-0102").json()
     assert renewed["plan"]["id"] == "business" and renewed["status"] == "active"
-    assert close_to(renewed["expiresAt"], expiry + timedelta(days=30)), f"early renewal must add 30 days to the current expiry: {renewed['expiresAt']}"
+    assert close_to(renewed["expiresAt"], add_month(expiry)), f"early renewal must add one month to the current expiry: {renewed['expiresAt']}"
 
 
 def check_monthly_renew_and_duplicates(world: World) -> None:
@@ -101,12 +102,12 @@ def check_monthly_renew_and_duplicates(world: World) -> None:
     response = world.platform(business, action="renew", paymentReference="MP-0202")
     assert response.status_code == 200, response.text
     assert response.json()["plan"]["id"] == "entrepreneur"
-    assert close_to(response.json()["expiresAt"], expiry + timedelta(days=30))
+    assert close_to(response.json()["expiresAt"], add_month(expiry))
 
     # La misma referencia no puede sumar otro mes, ni en este negocio ni en otro.
     duplicate = world.platform(business, action="renew", paymentReference="MP-0202")
     assert duplicate.status_code == 409, duplicate.text
-    assert close_to(world.current(owner)["expiresAt"], expiry + timedelta(days=30)), "a rejected duplicate must not change the expiry"
+    assert close_to(world.current(owner)["expiresAt"], add_month(expiry)), "a rejected duplicate must not change the expiry"
     _, other_business = world.new_owner("otro@subs.local")
     assert world.platform(other_business, action="renew", planId="business", paymentReference="MP-0202").status_code == 409
     # Same reference typed differently (case, spaces) is still the same payment.
@@ -129,7 +130,7 @@ def check_expiry_while_renewal_pending(world: World) -> None:
     world.request(owner, "business")
     assert world.platform(business, action="confirm_payment", paymentReference="MP-0301").status_code == 200
     world.request(owner, "business")
-    world.set_expiry(business, datetime.now(timezone.utc) - timedelta(minutes=1))
+    world.set_expiry(business, datetime.now(timezone.utc) - timedelta(days=5, minutes=1))
 
     lapsed = world.current(owner)
     assert lapsed["plan"]["id"] == "none", "an expired plan must not stay in force while the renewal is pending"
@@ -137,14 +138,14 @@ def check_expiry_while_renewal_pending(world: World) -> None:
 
     renewed = world.platform(business, action="confirm_payment", paymentReference="MP-0302").json()
     assert renewed["plan"]["id"] == "business"
-    assert close_to(renewed["expiresAt"], datetime.now(timezone.utc) + timedelta(days=30)), "a lapsed plan restarts from today"
+    assert close_to(renewed["expiresAt"], add_month(datetime.now(timezone.utc))), "a lapsed plan restarts from today"
 
 
 def check_renew_after_expiry_uses_last_plan(world: World) -> None:
     owner, business = world.new_owner("tarde@subs.local")
     world.request(owner, "enterprise")
     assert world.platform(business, action="confirm_payment", paymentReference="MP-0401").status_code == 200
-    world.set_expiry(business, datetime.now(timezone.utc) - timedelta(days=2))
+    world.set_expiry(business, datetime.now(timezone.utc) - timedelta(days=6))
     assert world.current(owner)["status"] == "expired"
 
     renewed = world.platform(business, action="renew", paymentReference="MP-0402")
@@ -170,7 +171,7 @@ def check_renew_validation_and_cancel(world: World) -> None:
     assert upgraded_owner_request["plan"]["id"] == "business"
     upgraded = world.platform(business, action="confirm_payment", paymentReference="MP-0503").json()
     assert upgraded["plan"]["id"] == "enterprise"
-    assert close_to(upgraded["expiresAt"], datetime.now(timezone.utc) + timedelta(days=30))
+    assert close_to(upgraded["expiresAt"], add_month(datetime.now(timezone.utc)))
 
     assert world.client.patch(f"/api/platform/subscriptions/{business}", headers=owner, json={"action": "renew", "planId": "business", "paymentReference": "MP-0504"}).status_code == 403
 
