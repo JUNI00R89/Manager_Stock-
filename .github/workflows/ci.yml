@@ -81,6 +81,10 @@ jobs:
       - name: Esquema de PostgreSQL al día
         run: python scripts/generate_postgres_schema.py --check
 
+      # docs/api/openapi.json se genera desde las rutas y modelos de FastAPI.
+      - name: Contrato OpenAPI al día
+        run: python scripts/export_openapi.py --check
+
       - name: Pruebas (pytest)
         run: python -m pytest -v
 
