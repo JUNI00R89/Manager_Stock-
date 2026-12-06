@@ -1255,6 +1255,12 @@ export interface BusinessSubscriptionRecord {
   trialEndsAt?: string | null;
   trialAvailable?: boolean;
   mercadoPagoLinked?: boolean;
+  /** Venció, pero sigue funcionando unos días mientras entra el cobro. */
+  inGrace?: boolean;
+  graceEndsAt?: string | null;
+  /** Canceló la renovación: conserva el plan hasta expiresAt. */
+  cancelledAt?: string | null;
+  paymentFailedAt?: string | null;
   startedAt: string | null;
   expiresAt: string | null;
   updatedAt: string | null;
@@ -1272,6 +1278,11 @@ export interface PlanFeaturesRecord {
   onTrial: boolean;
   trialEndsAt: string | null;
   expiresAt: string | null;
+  mercadoPagoLinked?: boolean;
+  inGrace?: boolean;
+  graceEndsAt?: string | null;
+  cancelledAt?: string | null;
+  paymentFailedAt?: string | null;
   status: BusinessSubscriptionRecord['status'];
 }
 export async function getSubscriptionPlans() {
@@ -1337,6 +1348,67 @@ export async function payOneMonth(planId: PaidPlanId, formData: OneTimePaymentFo
   >('/subscription/payment', { method: 'POST', body: JSON.stringify({ planId, formData }) });
 }
 
+/** Pago del historial. paymentId es null si lo registró el equipo a mano (no se reembolsa por Mercado Pago). */
+export interface PaymentHistoryRecord {
+  paymentId: string | null;
+  planId: string;
+  planName: string;
+  amountCOP: number;
+  refundedCOP: number;
+  method: string | null;
+  status: string;
+  automatic: boolean;
+  ticketUrl: string | null;
+  refundRequestedAt: string | null;
+  refundReason: string | null;
+  refundStatus: 'requested' | 'processing' | 'done' | 'declined' | null;
+  createdAt: string | null;
+  periodStart: string | null;
+  periodEnd: string | null;
+}
+export interface PaymentReviewRecord extends PaymentHistoryRecord {
+  businessId: string;
+  businessName: string;
+  reviewNote: string | null;
+}
+export async function getSubscriptionPayments() {
+  return api<PaymentHistoryRecord[]>('/subscription/payments');
+}
+/** Consulta Mercado Pago ahora, sin esperar su aviso. */
+export async function refreshSubscription() {
+  return api<BusinessSubscriptionRecord>('/subscription/refresh', { method: 'POST' });
+}
+export async function cancelSubscription() {
+  return api<BusinessSubscriptionRecord>('/subscription/cancel', { method: 'POST' });
+}
+export async function cancelPendingSubscription() {
+  return api<BusinessSubscriptionRecord>('/subscription/cancel-pending', { method: 'POST' });
+}
+export async function changeSubscriptionCard(cardTokenId: string) {
+  return api<BusinessSubscriptionRecord>('/subscription/card', {
+    method: 'PUT',
+    body: JSON.stringify({ cardTokenId }),
+  });
+}
+export async function requestSubscriptionRefund(paymentId: string, reason: string) {
+  return api<PaymentHistoryRecord[]>('/subscription/refund-request', {
+    method: 'POST',
+    body: JSON.stringify({ paymentId, reason }),
+  });
+}
+export async function getPaymentsToReview() {
+  return api<PaymentReviewRecord[]>('/platform/subscription-payments/review');
+}
+export async function getBusinessPayments(businessId: string) {
+  return api<PaymentHistoryRecord[]>(`/platform/subscriptions/${encodeURIComponent(businessId)}/payments`);
+}
+export async function resolveRefund(businessId: string, paymentId: string, action: 'refund' | 'decline') {
+  return api<{ result: 'refunded' | 'processing' | 'declined' }>(
+    `/platform/subscriptions/${encodeURIComponent(businessId)}/refund`,
+    { method: 'POST', body: JSON.stringify({ paymentId, action }) },
+  );
+}
+
 export interface SubscriptionPaymentRecord {
   planId: SubscriptionPlanRecord['id'];
   amountCOP: number;
@@ -1350,7 +1422,12 @@ export interface PlatformSubscriptionRecord extends BusinessSubscriptionRecord {
   lastPayment?: SubscriptionPaymentRecord | null;
 }
 /** confirm_payment: activa la solicitud pendiente. renew: registra el cobro de un periodo sin solicitud. */
-export type PlatformSubscriptionAction = 'confirm_payment' | 'renew' | 'cancel_request' | 'link_mercadopago';
+export type PlatformSubscriptionAction =
+  | 'confirm_payment'
+  | 'renew'
+  | 'cancel_request'
+  | 'link_mercadopago'
+  | 'cancel_renewal';
 export type PaidPlanId = Exclude<SubscriptionPlanRecord['id'], 'none'>;
 export async function getPlatformSubscriptions() {
   return api<PlatformSubscriptionRecord[]>('/platform/subscriptions');

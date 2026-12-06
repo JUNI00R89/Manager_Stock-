@@ -13,6 +13,7 @@ describe('toOneTimePayment', () => {
         first_name: 'Ana',
         identification: { type: 'CC', number: '1020304050' },
         address: { zip_code: '110111', city: 'Bogotá', extra: 'x' },
+        phone: { area_code: '57', number: 3001234567 },
         hacker: true,
       },
       callback_url: 'https://evil.example',
@@ -22,6 +23,7 @@ describe('toOneTimePayment', () => {
     expect(JSON.stringify(form)).not.toContain('evil');
     expect(form?.financial_institution).toBe('1507');
     expect(form?.payer.address).toEqual({ zip_code: '110111', city: 'Bogotá' });
+    expect(form?.payer.phone).toEqual({ area_code: '57', number: '3001234567' });
     expect(form?.payer).not.toHaveProperty('hacker');
   });
 

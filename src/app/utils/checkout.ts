@@ -16,6 +16,7 @@ export function toOneTimePayment(formData: unknown): OneTimePaymentForm | null {
   if (!methodId || !email) return null;
   const identification = isDict(payer.identification) ? payer.identification : null;
   const address = isDict(payer.address) ? payer.address : null;
+  const phone = isDict(payer.phone) ? payer.phone : null;
   const details = isDict(formData.transaction_details) ? formData.transaction_details : {};
   const installments = Number(formData.installments);
   const form: OneTimePaymentForm = {
@@ -36,6 +37,10 @@ export function toOneTimePayment(formData: unknown): OneTimePaymentForm | null {
               .map(key => [key, text(address[key])])
               .filter(([, value]) => value),
           )
+        : undefined,
+      // Mercado Pago lo exige para PSE.
+      phone: phone
+        ? { area_code: text(String(phone.area_code ?? '')), number: text(String(phone.number ?? '')) }
         : undefined,
     },
     token: text(formData.token),

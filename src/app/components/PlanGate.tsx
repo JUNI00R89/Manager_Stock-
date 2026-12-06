@@ -116,12 +116,34 @@ export function PlanStatusBanner() {
       </div>
     );
   }
+  const daysTo = (value?: string | null) =>
+    value ? Math.max(0, Math.ceil((Date.parse(value) - Date.now()) / 86_400_000)) : 0;
+  const inDays = (days: number) => (days <= 1 ? 'en menos de un día' : `en ${days} días`);
+  const expiresSoon = !plan.mercadoPagoLinked && !plan.inGrace && !!plan.expiresAt && daysTo(plan.expiresAt) <= 5;
+  if (plan.inGrace || plan.paymentFailedAt || expiresSoon) {
+    const text = plan.inGrace
+      ? `Tu plan venció y pasará a solo lectura ${inDays(daysTo(plan.graceEndsAt))}.`
+      : plan.paymentFailedAt
+        ? 'Tu banco rechazó el cobro del plan.'
+        : `Tu plan ${plan.planName} termina ${inDays(daysTo(plan.expiresAt))}.`;
+    const action = plan.mercadoPagoLinked ? 'Revisar el pago' : 'Renovar plan';
+    return (
+      <div className="mb-4 flex flex-col gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between">
+        <strong>{text}</strong>
+        {user?.role === 'owner' && (
+          <Link to="/subscription" className="shrink-0 font-semibold underline">
+            {action}
+          </Link>
+        )}
+      </div>
+    );
+  }
   if (plan.onTrial && plan.trialEndsAt) {
     const days = Math.max(0, Math.ceil((Date.parse(plan.trialEndsAt) - Date.now()) / 86_400_000));
     return (
       <div className="mb-4 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2 text-sm text-sky-900">
-        Prueba gratis del plan {plan.planName}: {days === 1 ? 'queda 1 día' : `quedan ${days} días`}. Después, Mercado
-        Pago cobra automáticamente cada mes.
+        Prueba gratis del plan {plan.planName}: {days === 1 ? 'queda 1 día' : `quedan ${days} días`}.{' '}
+        {plan.mercadoPagoLinked && 'Después, Mercado Pago cobra automáticamente cada mes.'}
       </div>
     );
   }

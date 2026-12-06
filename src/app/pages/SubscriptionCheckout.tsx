@@ -20,9 +20,12 @@ import { useAuth } from '../context/AuthContext';
 import { refreshPlanFeatures } from '../components/PlanGate';
 import {
   ApiError,
+  changeSubscriptionCard,
+  getBusinessSubscription,
   getCheckoutConfig,
   payOneMonth,
   subscribeWithCard,
+  type BusinessSubscriptionRecord,
   type CheckoutConfigRecord,
   type PaidPlanId,
 } from '../services/dataService';
@@ -41,11 +44,18 @@ function brandColor(): string {
   return /^#[0-9a-f]{3,8}$/i.test(value) ? value : '#f97316';
 }
 
+function formatDay(value: string) {
+  return new Date(value).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
 export function SubscriptionCheckout() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
   const planId = (PAID.includes(params.get('plan') as PaidPlanId) ? params.get('plan') : 'entrepreneur') as PaidPlanId;
+  // ?cambiar=tarjeta: solo cambia la tarjeta de los próximos cobros.
+  const changingCard = params.get('cambiar') === 'tarjeta';
+  const [current, setCurrent] = useState<BusinessSubscriptionRecord | null>(null);
   const [config, setConfig] = useState<CheckoutConfigRecord | null>(null);
   const [mode, setMode] = useState<Mode>('card');
   const [useTrial, setUseTrial] = useState(true);
@@ -55,8 +65,9 @@ export function SubscriptionCheckout() {
   const [brickState, setBrickState] = useState<'loading' | 'ready' | 'error'>('loading');
 
   useEffect(() => {
-    getCheckoutConfig()
-      .then(result => {
+    Promise.all([getCheckoutConfig(), getBusinessSubscription()])
+      .then(([result, subscription]) => {
+        setCurrent(subscription);
         setConfig(result);
         setUseTrial(result.trialAvailable);
         if (result.enabled && result.publicKey && initializedKey !== result.publicKey) {
@@ -69,7 +80,10 @@ export function SubscriptionCheckout() {
   }, []);
 
   const plan = config?.plans.find(item => item.id === planId);
-  const trial = Boolean(plan?.trialDays && useTrial && mode === 'card');
+  const trial = Boolean(plan?.trialDays && useTrial && mode === 'card' && !changingCard);
+  const samePlan = Boolean(current?.inForce && current.plan.id === planId);
+  // Ya pagó este mes: la tarjeta empieza a cobrar cuando termine.
+  const firstCharge = samePlan && !current?.inGrace && current?.expiresAt ? formatDay(current.expiresAt) : null;
   const amount = plan?.priceCOP ?? 0;
   const customization = useMemo(
     () => ({ visual: { style: { theme: 'default' as const, customVariables: { baseColor: brandColor() } } } }),
@@ -84,6 +98,11 @@ export function SubscriptionCheckout() {
 
   const onCard = async (formData: { token: string; payer?: { email?: string } }) => {
     try {
+      if (changingCard) {
+        await changeSubscriptionCard(formData.token);
+        finish('Tarjeta cambiada. La usaremos en los próximos cobros.');
+        return;
+      }
       const result = await subscribeWithCard({
         planId,
         cardTokenId: formData.token,
@@ -95,7 +114,9 @@ export function SubscriptionCheckout() {
           ? `¡Listo! Empezó tu mes gratis del plan ${result.plan.name}. El primer cobro será en 30 días.`
           : result.mercadoPagoResult === 'payment_applied'
             ? `Pago confirmado. Plan ${result.plan.name} activo con renovación automática.`
-            : 'Suscripción creada. El plan se activa en cuanto Mercado Pago confirme el primer cobro (normalmente segundos).',
+            : result.mercadoPagoResult === 'renewal_scheduled'
+              ? `Renovación automática activada. El primer cobro será el ${firstCharge ?? 'día del vencimiento'}.`
+              : 'Suscripción creada. El plan se activa en cuanto Mercado Pago confirme el primer cobro (normalmente segundos).',
       );
     } catch (error) {
       if (error instanceof ApiError && error.code === 'TRIAL_ALREADY_USED') {
@@ -146,7 +167,7 @@ export function SubscriptionCheckout() {
         <header>
           <p className="text-xs font-bold uppercase tracking-[.2em] text-[var(--brand-primary)]">Pago seguro</p>
           <h1 className="mt-2 text-3xl font-bold tracking-tight text-foreground">
-            Plan {plan?.name ?? '…'} · {money(amount)} / mes
+            {changingCard ? 'Cambiar tarjeta' : `Plan ${plan?.name ?? '…'} · ${money(amount)} / mes`}
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
             Procesado por Mercado Pago. Los datos de tu tarjeta o banco van directo a Mercado Pago; Manager Stock nunca
@@ -172,8 +193,8 @@ export function SubscriptionCheckout() {
             El pago en línea aún no está activo. Escríbenos desde Soporte y activamos tu plan.
           </Card>
         ) : (
-          <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
-            <div className="space-y-3">
+          <div className={changingCard ? 'mx-auto max-w-xl' : 'grid gap-6 lg:grid-cols-[280px_1fr]'}>
+            <div className={changingCard ? 'hidden' : 'space-y-3'}>
               <button
                 type="button"
                 onClick={() => {
@@ -211,9 +232,17 @@ export function SubscriptionCheckout() {
                 {mode === 'card'
                   ? trial
                     ? 'Hoy no se cobra nada: Mercado Pago valida la tarjeta y el primer cobro es en 30 días.'
-                    : 'Se cobra hoy y luego cada mes automáticamente.'
+                    : firstCharge
+                      ? `Hoy no se cobra nada: el primer cobro es el ${firstCharge}, cuando termina lo que ya pagaste.`
+                      : 'Se cobra hoy y luego cada mes automáticamente.'
                   : 'Este pago no se renueva solo: te avisaremos antes del vencimiento para pagar el siguiente mes.'}
               </p>
+              {current?.inForce && !samePlan && (
+                <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">
+                  El plan {plan?.name} empieza apenas se apruebe el pago. Los días que te quedan del plan{' '}
+                  {current.plan.name} no se trasladan.
+                </p>
+              )}
             </div>
 
             <Card className="rounded-2xl p-4 sm:p-6">
