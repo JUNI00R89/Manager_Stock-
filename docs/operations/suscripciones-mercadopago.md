@@ -141,8 +141,8 @@ responde `503` (falla cerrado) y los pagos se activan a mano desde la plataforma
      pago vigente del mismo plan y que la suscripción no pertenezca a otro negocio.
 5. Emprendedor con prueba: al quedar la suscripción `authorized` se activan 30
    días de prueba. Planes sin prueba: se activan con el **primer cobro aprobado**.
-6. Cada cobro mensual aprobado suma 30 días (desde el vencimiento si se paga a
-   tiempo). La referencia `MP-PAY-<id>` es única: el mismo cobro nunca suma dos veces.
+6. Cada cobro mensual aprobado suma un mes calendario (desde el vencimiento si
+   se paga a tiempo o en los días de gracia). La referencia `MP-PAY-<id>` es única: el mismo cobro nunca suma dos veces.
 7. Al cambiar de plan, cuando el nuevo se activa, el backend **cancela la
    suscripción anterior** en Mercado Pago para no cobrar dos veces.
 8. Si el cliente cancela en Mercado Pago, conserva lo ya pagado y al vencer
@@ -153,6 +153,31 @@ Pago no devolvió el `external_reference` y el cliente no volvió a la app) qued
 en `GET /api/platform/subscriptions/unlinked`; SUPERADMIN las asocia con
 `PATCH /api/platform/subscriptions/{negocio}` y
 `{"action": "link_mercadopago", "preapprovalId": "..."}`.
+
+## 4.1 Administrar la suscripción
+
+| Situación | Qué pasa |
+|---|---|
+| El plan vence y no ha entrado el cobro | 5 días de gracia con el plan funcionando y un aviso. Pagar en esos días no regala tiempo: el mes cuenta desde el vencimiento. |
+| Cobro automático rechazado | Aviso en la app y botón **Cambiar tarjeta**, sin cancelar la suscripción. |
+| **Cancelar renovación** | Se cancela en Mercado Pago y conserva el plan (o la prueba) hasta la fecha pagada, sin días de gracia. Si Mercado Pago no responde, la app lo dice y reintenta cada 15 minutos. |
+| **Activar renovación automática** con un mes ya pagado | No se cobra hoy: el primer cobro es al terminar lo pagado. |
+| Pago sin terminar | **Terminar pago**, **Anular** o **Descartar solicitud**. Mientras se confirma un cobro no se puede abrir otro. |
+| Cambio de plan | Empieza al aprobarse el pago; los días del plan anterior no se trasladan. |
+| **Pedir reembolso** | Lo pide el propietario y lo aprueba o rechaza SUPERADMIN en `/platform` → Suscripciones. Es por el valor total. |
+| Reembolso o contracargo confirmado | Si ese mes está vigente se quita, y se detienen los cobros automáticos. Un mes ya usado no quita tiempo. Un reembolso parcial hecho en el panel de Mercado Pago solo se registra. |
+| Cobro de una suscripción ya cancelada | No cambia el plan y aparece en **Pagos por revisar** para reembolsarlo. |
+| Cambio de precio de un plan | Quien ya estaba suscrito conserva su precio. |
+
+Cada 15 minutos la API concilia con Mercado Pago por si se perdió un aviso.
+
+**Webhooks:** además de los eventos de la sección 3, marca **Pagos** y
+**Contracargos** (`topic_chargebacks_wh`).
+
+**Correos (opcional):** con `MANAGER_STOCK_SMTP_HOST`, `_PORT`, `_USER`,
+`_PASSWORD` y `_FROM` se avisa por correo del pago aprobado o rechazado, inicio y
+fin de la prueba, vencimiento, cancelación, reembolso y contracargo. Sin esas
+variables los avisos salen solo en la app.
 
 ## 5. Controles de seguridad
 
@@ -188,6 +213,8 @@ manual por SUPERADMIN.
 - `backend/tests/test_subscriptions.py`: sin plan gratis, links seguros,
   renovaciones y vencimientos.
 - `backend/tests/test_mercadopago_checkout.py`: pasarela propia (tarjeta con prueba, prueba única por pagador, tarjeta rechazada, PSE pendiente → webhook, Efecty, montos manipulados, cambio de plan).
+- `backend/tests/test_subscription_billing.py`: avisos en cualquier orden, clics simultáneos, respuestas perdidas, gracia, cancelación, reembolsos, contracargos, comprobantes, cambio de precio, conciliación y correos.
+- `src/app/components/SubscriptionManager.test.tsx`: cancelar, reactivar, pedir reembolso y anular.
 - `src/app/utils/checkout.test.ts`: el formulario nunca envía el monto.
 - `src/app/pages/Subscription.test.ts`: validación de links y planes en el frontend.
 
