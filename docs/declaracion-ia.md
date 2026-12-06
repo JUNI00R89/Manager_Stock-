@@ -208,3 +208,14 @@ autor (ver `CONTRIBUTING.md`).
 | Validación humana | |
 | Limitaciones | PEN-09 (vulnerabilidades de desarrollo), PEN-37 y PEN-41. |
 | Responsabilidad | Frank Junior Benítez Mosquera |
+
+### Etapa 12, parte 1 — `docs/cierre`
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Inventario de lo que faltaba del prototipo para el cierre; lectura y copia de los lanzadores `.bat` y `.sh`, con el ajuste del lanzador LAN (sin emuladores de Firebase, PEN-32); escritura de `scripts/export_openapi.py` y del paso de la CI; redacción del README, de `docs/api/README.md` (con los códigos de error revisados en el backend), de ADR-006 a partir del texto de Frank en la rama `docs/adr-005-web-android-postgres` y de ADR-007 a partir del código de suscripciones; prueba de los lanzadores; documentación. |
+| Autoría | Frank Junior Benítez Mosquera. |
+| Partes afectadas | Lanzadores en la raíz, `.gitattributes`, `scripts/export_openapi.py`, `docs/api/`, `.github/workflows/ci.yml`, `README.md`, `docs/adr/` y documentación. |
+| Validación humana | |
+| Limitaciones | La 1.0.0, las mediciones de RNF y la matriz de evidencias completa quedan para la parte 2, después de la Sincronización 5. |
+| Responsabilidad | Frank Junior Benítez Mosquera |
