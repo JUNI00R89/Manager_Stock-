@@ -381,7 +381,9 @@ def _review(conn: sqlite3.Connection, payment_id: str, note: str) -> None:
 def _charge_failed(conn: sqlite3.Connection, business_id: str, link: sqlite3.Row, payment_id: str) -> None:
     """Cobro automático rechazado: se avisa al propietario. El plan sigue hasta terminar los días de gracia."""
     paid = conn.execute("SELECT 1 FROM subscription_payments WHERE payment_reference=?", (payment_reference(payment_id),)).fetchone()
-    if link["cancel_requested_at"] or link["status"] == "cancelled" or paid:
+    current = _row(conn, business_id)["mp_preapproval_id"]
+    # Si falló un cambio de plan, la suscripción vigente sigue bien: no se alarma al cliente por ella.
+    if link["cancel_requested_at"] or link["status"] == "cancelled" or paid or (current and current != link["preapproval_id"]):
         return
     # Un aviso atrasado no puede marcar como fallido a quien ya pagó después.
     newer = conn.execute("SELECT 1 FROM mp_payments p JOIN mp_payments f ON f.payment_id=? WHERE p.preapproval_id=? AND p.status='approved' AND p.created_at>f.created_at",

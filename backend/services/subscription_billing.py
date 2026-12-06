@@ -214,8 +214,8 @@ def cancel_pending_checkout(business_id: str) -> None:
     stuck = [payment_id for payment_id in tickets if not _cancel_ticket(payment_id)]
 
     def clear(conn):
-        conn.execute("UPDATE business_subscriptions SET status=CASE WHEN status='pending_payment' THEN 'active' ELSE status END,pending_plan_id=NULL,updated_at=? WHERE business_id=?",
-                     (_iso(_now()), business_id))
+        conn.execute("UPDATE business_subscriptions SET status=CASE WHEN status='pending_payment' THEN 'active' ELSE status END,pending_plan_id=NULL,"
+                     "payment_failed_at=CASE WHEN mp_preapproval_id IS NULL THEN NULL ELSE payment_failed_at END,updated_at=? WHERE business_id=?", (_iso(_now()), business_id))
         return _pending_payments(conn, business_id)
 
     if in_transaction(clear) and stuck:

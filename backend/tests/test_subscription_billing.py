@@ -313,6 +313,46 @@ def check_days_carry_over(w: World) -> None:
     assert base.close_to(w.current(change("muchos@b.local", 331, "enterprise"))["expiresAt"], add_month(NOW() + timedelta(days=31) + extra)), "meses adelantados pasan por su valor"
 
 
+def check_failed_upgrade_keeps_current_plan(w: World) -> None:
+    owner = w.owner("subida@b.local")
+    w.active(owner)
+    upgrade = w.subscribe(owner, "enterprise")
+    _, charge = w.fake.charge(upgrade, "rejected")
+    w.webhook("subscription_authorized_payment", charge)
+    current = w.current(owner)
+    assert current["plan"]["id"] == "business" and current["mercadoPagoLinked"] and not current["paymentFailedAt"]
+    assert w.post(owner, "cancel-pending").status_code == 200 and w.current(owner)["pendingPlan"] is None
+    assert w.fake.preapprovals[upgrade["id"]]["status"] == "cancelled" and w.current(owner)["mercadoPagoLinked"]
+
+
+def check_payment_unlocks_benefits(w: World) -> None:
+    """Del pago al beneficio: funciones, usuarios y productos de cada plan, y solo lectura al terminar."""
+    owner = w.owner("beneficios@b.local")
+    call = lambda method, path, body=None: w.client.request(method, f"/api/{path}", headers=owner, json=body).status_code  # noqa: E731
+    features = {"pos": True, "inventory": True}
+    assert call("PUT", "business/config", {"type": "warehouse", "name": "Bodega Ana", "currency": "COP", "taxRate": 0.19, "features": features}) == 200
+    product = lambda n: call("POST", "products", {"name": f"P{n}", "sku": f"SKU-{n}", "category": "Otros", "price": 1000, "cost": 500, "stock": 1, "minStock": 0})  # noqa: E731
+    user = lambda n: call("POST", "users", {"name": f"Empleado {n}", "email": f"emp{n}@b.local", "password": base.PASSWORD, "role": "cashier"})  # noqa: E731
+    assert product(0) == 402, "sin plan no se registra nada"
+    users = 1
+    for n, (plan, seats, purchasing, transfers) in enumerate((("entrepreneur", 3, 402, 402), ("business", 10, 200, 402), ("enterprise", 25, 200, 200)), 1):
+        router.checkouts_by_business.reset()
+        assert w.pay(owner, plan, {**base.PSE_FORM}).json()["plan"]["id"] == plan
+        assert product(n) == 201 and call("GET", "inventory/purchase-orders") == purchasing and call("GET", "inventory/transfers") == transfers
+        while users < seats:
+            users += 1
+            assert user(users) == 201, (plan, users)
+        assert user(99) == 409, f"{plan} permite {seats} usuarios"
+    with connection() as conn:
+        limit = conn.execute("SELECT COUNT(*) FROM products WHERE business_id=?", (w.current(owner)["businessId"],)).fetchone()[0]
+    plans = config.SUBSCRIPTION_PLANS["enterprise"]
+    original, plans["maxProducts"] = plans["maxProducts"], limit
+    assert product(50) == 409, "respeta el tope de productos"
+    plans["maxProducts"] = original
+    w.set(owner, expires_at=(NOW() - timedelta(days=6)).isoformat(timespec="seconds"))
+    assert product(51) == 402 and call("GET", "products") == 200, "al vencer queda en solo lectura, sin perder datos"
+
+
 def check_refunds(w: World) -> None:
     owner = w.owner("reembolso@b.local")
     pre, payment = w.active(owner)
@@ -447,7 +487,7 @@ def run() -> None:
         world = World(client, fake)
         world.sa = {"Authorization": "Bearer " + client.post("/api/auth/login", json={"email": "sa@b.local", "password": base.PASSWORD}).json()["access_token"]}
         for check in (check_any_webhook_order, check_no_double_subscription, check_lost_response, check_grace_and_failed_charge, check_cancel_and_reactivate,
-                      check_cancel_trial, check_cancel_right_after_charge, check_inner_payment_counts_once, check_days_carry_over, check_refunds, check_chargeback, check_pending_ticket, check_price_change_keeps_customers, check_lost_webhooks, check_bad_credentials, check_emails):
+                      check_cancel_trial, check_cancel_right_after_charge, check_inner_payment_counts_once, check_days_carry_over, check_failed_upgrade_keeps_current_plan, check_payment_unlocks_benefits, check_refunds, check_chargeback, check_pending_ticket, check_price_change_keeps_customers, check_lost_webhooks, check_bad_credentials, check_emails):
             check(world)
     print("OK: avisos en cualquier orden, sin doble cobro, respuestas perdidas, gracia, cancelación, reembolsos, contracargos, comprobantes, precios, conciliación y correos.")
     base.TEMP.cleanup()
