@@ -114,6 +114,22 @@ Rama `chore/sincronizar-prototipo-3`, sobre `main` después del restaurante
 No se traen la web sin internet (`feat/web-sin-internet`, sin mezclar en el
 prototipo) ni el mesero móvil (solo especificación).
 
+## Sincronización 4 con el prototipo (05/12/2026)
+
+Rama `chore/sincronizar-prototipo-4`, sobre `main` después de la
+Sincronización 3 (#25): trae los PR #41 a #48 del prototipo, commit por
+commit. Todos son de Frank.
+
+| Cambio | Ajuste en el oficial |
+|---|---|
+| Web que abre sin internet e instalable | En `vite.config.ts` solo entra el plugin `offlineShell()` |
+| Limpieza de código, Firebase bajo demanda, menú móvil, Mi cuenta | Ninguno |
+| Dependencias seguras | Lockfile editado a mano (npm 11 lo poda); producción queda en 0 (PEN-09) |
+| Aislamiento entre negocios | Ninguno; la prueba también recorre las rutas de Mercado Pago |
+| Elegir plan desde el inicio | Se conservan las tarjetas de planes del oficial; la prueba se reescribe para «sin plan gratis» y la pasarela propia |
+| Pantallas y operaciones sin conexión | Migración renumerada a **017**; esquema de PostgreSQL regenerado; la prueba activa un plan (PEN-37, PEN-41) |
+| Empleados por negocio, alertas, compras y reportes | Imports combinados con planes y Mercado Pago |
+
 ## Sprints y requisitos
 
 Las etapas se agrupan en los sprints del repositorio oficial (R1 a R5, ver
