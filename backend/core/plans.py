@@ -29,9 +29,10 @@ PLAN_FEATURE_ROUTES: tuple[tuple[str, str], ...] = (
 )
 
 # Sin plan vigente el negocio queda en solo lectura, salvo estas rutas de escritura:
-# sesión, gestión de la suscripción, soporte y la configuración inicial del negocio.
+# sesión, gestión de la suscripción, soporte, la configuración inicial del negocio y
+# la solicitud de plantilla a medida, que se ofrece en el onboarding antes de elegir plan (PEN-31).
 NO_PLAN_WRITE_ALLOWED_PREFIXES = ("/api/subscription", "/api/support/", "/api/auth/")
-NO_PLAN_WRITE_ALLOWED_PATHS = {"/api/business/config"}
+NO_PLAN_WRITE_ALLOWED_PATHS = {"/api/business/config", "/api/template-requests"}
 
 FEATURE_LABELS = {
     "custom_roles": "Roles personalizados",

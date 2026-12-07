@@ -443,6 +443,21 @@ CREATE TABLE support_cases (
   updated_at TEXT NOT NULL DEFAULT ms_now()
 );
 
+CREATE TABLE template_requests (
+    id TEXT PRIMARY KEY,
+    owner_id TEXT NOT NULL REFERENCES auth_users(id) ON DELETE CASCADE,
+    business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+    request_key TEXT NOT NULL,
+    body TEXT NOT NULL,
+    total_min BIGINT NOT NULL,
+    total_max BIGINT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT ms_now(),
+    sent_at TEXT,
+    attended_at TEXT,
+    next_attempt TEXT NOT NULL DEFAULT ms_now(),
+    UNIQUE(owner_id, request_key)
+);
+
 CREATE TABLE customer_credit_payments (
   id TEXT PRIMARY KEY,
   business_id TEXT NOT NULL REFERENCES businesses(id),
@@ -951,6 +966,10 @@ CREATE INDEX idx_support_cases_business_status ON support_cases(business_id,stat
 
 CREATE INDEX idx_support_messages_case ON support_messages(case_id,id);
 
+CREATE UNIQUE INDEX template_requests_open ON template_requests(business_id) WHERE attended_at IS NULL;
+
+CREATE INDEX template_requests_pending ON template_requests(next_attempt) WHERE sent_at IS NULL;
+
 CREATE INDEX idx_warehouse_locations_business ON warehouse_locations(business_id,active,zone,code);
 
 INSERT INTO "schema_migrations" (version, checksum) VALUES ('001_customers_billing.sql', 'a4b68ace4a93755c905f903989910002b7c525dcae75fc7d29476d62a0a60205');
@@ -980,6 +999,8 @@ INSERT INTO "schema_migrations" (version, checksum) VALUES ('012_drop_legacy_use
 INSERT INTO "schema_migrations" (version, checksum) VALUES ('013_mercadopago_subscriptions.sql', 'b31df7679543fbeb0c921b8557d4dfb34421380fad8e90265d11475b0b565823');
 
 INSERT INTO "schema_migrations" (version, checksum) VALUES ('014_mercadopago_own_checkout.sql', 'a0ee7d8acaad692b75ba1b71a7544f850af9be92f7fee85a371cebc73fd004ab');
+
+INSERT INTO "schema_migrations" (version, checksum) VALUES ('015_template_requests.sql', '716d3b9c294867a6339e0b5dab4ba545f9e508e1d44f4b2b12e6b68e0e13c41c');
 
 INSERT INTO "schema_migrations" (version, checksum) VALUES ('016_session_and_terms.sql', 'd8cf2fc74894b491ef5e7f874670446a75c32f63937a5678b330ce1c7c2e223c');
 

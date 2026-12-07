@@ -187,6 +187,17 @@ autor (ver `CONTRIBUTING.md`).
 | Limitaciones | PEN-36 (pruebas de navegador sin plan). |
 | Responsabilidad | Frank Junior Benítez Mosquera |
 
+### Plantillas a medida (cierre) — `feat/solicitud-plantilla-a-medida`
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Con Claude: mezcla de `main`, lista de solicitudes en la plataforma, una solicitud por atender en cada negocio, correo con las mismas variables de la pasarela, pruebas y documentación. |
+| Autoría | Formulario, cotización y envío por correo: Fabián Andrés Marín Montoya. Cierre: Frank Junior Benítez Mosquera, con asistencia de IA (Claude). |
+| Partes afectadas | `routers/template_requests.py`, `services/template_requests.py`, migración 015, `CustomTemplateRequest.tsx`, `PlatformTemplateRequests.tsx`, `PlatformAdmin.tsx`. |
+| Validación humana | |
+| Limitaciones | El equipo debe confirmar los rangos de precios. |
+| Responsabilidad | Frank Junior Benítez Mosquera |
+
 ### Sincronización 3 — `chore/sincronizar-prototipo-3`
 
 | Campo | Contenido |

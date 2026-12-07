@@ -35,6 +35,7 @@ import {
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Card } from '../components/ui/card';
+import { CustomTemplateRequest } from '../components/CustomTemplateRequest';
 import { toast } from 'sonner';
 import { toastError } from '../utils/notifications';
 import { homeAfterSetup } from '../utils/chosenPlan';
@@ -317,6 +318,7 @@ export function BusinessSetup() {
             </button>
           );
         })}
+        <CustomTemplateRequest />
         {isReconfiguring && (
           <Button type="button" variant="outline" className="w-full" onClick={() => navigate('/settings')}>
             Cancelar y conservar la configuración actual

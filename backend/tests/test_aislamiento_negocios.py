@@ -45,6 +45,7 @@ SAFE = {403, 404}  # rechazos válidos ante un id ajeno
 
 # Parámetro de la URL o campo del cuerpo -> tabla de la que sale el id ajeno.
 ID_TABLES = {
+    "request": "template_requests",
     "product": "products", "substitute": "products", "barcode": "products", "customer": "customers",
     "cashsession": "cash_sessions", "session": "cash_sessions", "table": "restaurant_tables", "room": "hotel_rooms",
     "reservation": "hotel_reservations", "charge": "hotel_charges", "professional": "service_professionals",
