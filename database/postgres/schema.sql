@@ -39,6 +39,13 @@ CREATE TABLE mp_webhook_events (
     received_at TEXT NOT NULL DEFAULT ms_now()
 );
 
+CREATE TABLE qr_links (
+  code TEXT PRIMARY KEY,
+  destination TEXT NOT NULL,
+  updated_by TEXT,
+  updated_at TEXT NOT NULL DEFAULT ms_now()
+);
+
 CREATE TABLE request_replays (
   business_id TEXT NOT NULL,
   idempotency_key TEXT NOT NULL,
@@ -986,6 +993,8 @@ CREATE INDEX idx_support_messages_case ON support_messages(case_id,id);
 
 CREATE INDEX idx_warehouse_locations_business ON warehouse_locations(business_id,active,zone,code);
 
+INSERT INTO "qr_links" (code, destination, updated_by, updated_at) VALUES ('afiche', '/', NULL, '2026-12-07 00:00:00');
+
 INSERT INTO "schema_migrations" (version, checksum) VALUES ('001_customers_billing.sql', 'a4b68ace4a93755c905f903989910002b7c525dcae75fc7d29476d62a0a60205');
 
 INSERT INTO "schema_migrations" (version, checksum) VALUES ('002_sale_returns.sql', '60dee7e3509ac5baee84c1c57b7965eb8c05c81637913ca3dd9f9e494e33256d');
@@ -1019,3 +1028,5 @@ INSERT INTO "schema_migrations" (version, checksum) VALUES ('016_session_and_ter
 INSERT INTO "schema_migrations" (version, checksum) VALUES ('017_request_replays.sql', '1a3cc2f29c722d3463d487868231c4317aba0672b975a430bd7332a208425a54');
 
 INSERT INTO "schema_migrations" (version, checksum) VALUES ('018_subscription_billing.sql', 'f527066c5789ebc5e53ba7dad240f746b88bec13d53436e90a7e1d1b604337ef');
+
+INSERT INTO "schema_migrations" (version, checksum) VALUES ('019_qr_links.sql', 'eac13d6dcb8c409edb01de2f3c7aa470773dad9a4cd30fdabe898851ad07188c');

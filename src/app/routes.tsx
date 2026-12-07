@@ -80,6 +80,7 @@ const SuspendedBusiness = lazy(() =>
 const PlatformAdmin = lazy(() => import('./pages/PlatformAdmin').then(module => ({ default: module.PlatformAdmin })));
 const LandingPage = lazy(() => import('./pages/LandingPage').then(module => ({ default: module.LandingPage })));
 const Downloads = lazy(() => import('./pages/Downloads').then(module => ({ default: module.Downloads })));
+const QrRedirect = lazy(() => import('./pages/QrRedirect').then(module => ({ default: module.QrRedirect })));
 const HotelToday = lazy(() => import('./pages/hotel/Today').then(module => ({ default: module.HotelToday })));
 const HotelIncome = lazy(() => import('./pages/hotel/Income').then(module => ({ default: module.HotelIncome })));
 const Rooms = lazy(() => import('./pages/hotel/Rooms').then(module => ({ default: module.Rooms })));
@@ -246,6 +247,7 @@ export const router = createBrowserRouter([
     <PublicRoute>{isInstalledApp() ? <Navigate to="/login" replace /> : <LandingPage />}</PublicRoute>,
   ),
   appRoute('/descargas', <Downloads />),
+  appRoute('/qr/:code', <QrRedirect />),
   appRoute('/terminos', <Terms />),
   appRoute('/privacidad', <Privacy />),
   appRoute(
