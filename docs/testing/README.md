@@ -97,3 +97,92 @@ funciona; el dashboard muestra el aviso de PEN-14.
 | `test_customer_credit.py` | Fiado: cupo, abonos y devoluciones |
 | `test_inventory_locations.py` | Ubicaciones por defecto protegidas y stock negativo con permiso propio |
 | Frontend | `BarcodeScanner`, `ResetPasswordDialog`, `Account`, `Locations`, `productOptions`, `abonoReceipt`, `productLookup`, `salesSummary`, `themeWave`, `installedApp`, `desktopConnected` |
+
+## Pruebas agregadas en la etapa 8 (restaurante)
+
+| Archivo | Cubre |
+|---|---|
+| `test_checkout_regressions.py` | Cobro de pedidos: reintento, reversión, rollback, aislamiento entre negocios y unidades discretas |
+| `test_product_options.py` | Adicionales en pedidos y ventas: reglas, precio, ingredientes y foto de lo elegido |
+| Frontend | `restaurantOrdersService`, `orderCart`, `PaymentFields`, `DeliverPaymentDialog` |
+
+## Pruebas agregadas en la etapa 9 (hotel)
+
+| Archivo | Cubre |
+|---|---|
+| `test_hotel_charges.py` | Consumos a la habitación, inventario, reintento, cancelación, cierre y aislamiento |
+| `test_hotel_payments.py` | Abonos parciales, medios de pago, caja, recibo inmutable y permisos |
+| `test_hotel_schedule_refunds.py` | Mover reservas, cruces, reservas y devoluciones concurrentes, ingresos y zona horaria |
+| `test_restaurant_hotel_regressions.py` | Pedidos compartidos, transiciones en conflicto, limpieza persistida |
+| `test_hotel_browser.py` | De navegador (Playwright); solo con `MANAGER_STOCK_E2E=1` (`test_hotel_local_browser.py` se retiró con el modo escritorio) |
+
+## Pruebas agregadas en la etapa 10 (servicios y citas)
+
+| Archivo | Cubre |
+|---|---|
+| `test_services_appointments.py` | Horario del profesional al crear y editar; cobro único de la cita como venta |
+| `test_operations.py` | Cobro de servicios, disponibilidad y tiempo entre citas, reprogramación, caja, conteos revisados y restauración |
+| `test_revision_tecnica.py` | Hallazgos de seguridad #1, #2 y #3 del informe del 15/11/2026 |
+
+## Pruebas agregadas en la etapa 11, parte 1 (plataforma)
+
+| Archivo | Cubre |
+|---|---|
+| `scripts/test_permissions.cjs` | Rutas permitidas por tipo de negocio y módulos activos, roles personalizados y acciones de empleados |
+| `scripts/test_sale_metrics.cjs` | Total neto, ingresos y costo de ventas con devoluciones y descuentos; ventas anuladas; celdas CSV sin fórmulas |
+
+Se corren con `node scripts/test_permissions.cjs` y `node scripts/test_sale_metrics.cjs`
+(necesitan `npm ci`, porque compilan el código TypeScript con `typescript`). La CI las
+corre después del build.
+
+## Pruebas agregadas en la etapa 11, parte 2 (integración y demostración)
+
+| Archivo | Cubre |
+|---|---|
+| `test_sales_api.py` | Prueba de integración completa sobre una base temporal (ver EV-047) |
+| `test_edit_catalogs.py` | Edición de habitaciones, servicios, profesionales y proveedores, solo dentro del propio negocio |
+| `test_commerce_browser.py` | De navegador (Playwright): clientes, POS, carritos guardados y devoluciones; solo con `MANAGER_STOCK_E2E=1` (PEN-36) |
+
+Datos de demostración en una base de desarrollo:
+
+```
+python scripts/seed_demo_data.py --allow-demo-data --db backend/data/manager_stock_demo.db
+python scripts/seed_hotel_demo_data.py --allow-demo-data --db backend/data/manager_stock_demo.db
+python scripts/seed_fake_sales_products.py --allow-demo-data --db backend/data/manager_stock_demo.db
+```
+
+El primero escribe las cuentas en `docs/USUARIOS_DE_PRUEBA.md` (ignorado por git) y
+activa el plan Empresarial por un año en cada negocio demo que aún no tenga suscripción.
+
+## Pruebas agregadas en la Sincronización 3
+
+| Archivo | Cubre |
+|---|---|
+| `test_registro_sesion.py` | Contraseñas seguras al registrar y cambiar, cuentas antiguas que siguen entrando, términos, sesión de 12 h o 30 días y renovación con el uso |
+| `test_offline_sales.py` | Ventas hechas sin conexión: hora real, sin duplicarse, stock negativo marcado; fiado, tarjeta y sin caja esperan a tener internet |
+| `test_postgres_compat.py` | Traducción del SQL de SQLite a PostgreSQL |
+| `passwordRules.test.ts`, `Register.test.tsx`, `SessionGuards.test.tsx` | Requisitos de contraseña, registro con términos y aviso antes del cierre de sesión |
+| `offlineSales.test.ts`, `WelcomeTour.test.tsx` | Cola de ventas sin conexión y tutorial de bienvenida |
+
+## Pruebas agregadas en la Sincronización 4
+
+| Archivo | Cubre |
+|---|---|
+| `test_aislamiento_negocios.py` | Recorre todas las rutas de la API con el usuario de otro negocio: ninguna deja ver ni cambiar datos ajenos |
+| `test_empleado_por_negocio.py` | Un empleado solo trabaja en los negocios donde está asignado |
+| `test_operaciones_reenviadas.py` | Una operación reenviada con la misma `Idempotency-Key` se aplica una sola vez y devuelve la misma respuesta |
+| `offlineQueue.test.ts`, `savedReads.test.ts`, `offlineSales.test.ts` | Cola de operaciones sin conexión y pantallas con los últimos datos guardados |
+| `installApp.test.ts`, `InstallApp.test.tsx`, `Downloads.test.tsx` | Botón para instalar la app web |
+| `chosenPlan.test.ts`, `Subscription.test.tsx`, `Register.test.tsx` | El plan elegido en la página de inicio llega hasta la suscripción |
+| `Notifications.test.tsx`, `Notifications.partial.test.tsx`, `reportChart.test.ts` | Alertas y gráficos de reportes |
+| `restaurantPedidosRepository.test.ts`, `sharedPedidosRepository.test.ts` | Pedidos del restaurante sin Firebase cargado |
+
+Para correr el backend sobre PostgreSQL (una base nueva por prueba; la CI lo
+hace con PostgreSQL 17):
+
+```
+$env:MANAGER_STOCK_TEST_POSTGRES = "postgresql://usuario:clave@localhost:5432"
+.venv\Scripts\python.exe -m pytest -q
+```
+
+Tras agregar una migración: `python scripts/generate_postgres_schema.py`.

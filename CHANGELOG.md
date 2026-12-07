@@ -9,6 +9,35 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 ## [Unreleased]
 
 ### Added
+- Sincronización 4 con el prototipo: la app web abre y muestra los últimos
+  datos guardados aunque no haya internet; las operaciones de cada negocio
+  (entradas, salidas, ajustes, compras, pedidos, citas, hotel, etc.) quedan en
+  una cola y se envían al volver la conexión, y el servidor las aplica una sola
+  vez (migración 017); la app web se puede instalar; elegir un plan en la
+  página de inicio lleva hasta el pago; los empleados se asignan por negocio;
+  prueba de aislamiento entre negocios sobre todas las rutas de la API.
+- Sincronización 3 con el prototipo: contraseñas seguras, sesión que se
+  renueva con el uso, «mantener sesión iniciada» (30 días), aceptación de los
+  Términos y la Política de datos (páginas `/terminos` y `/privacidad`,
+  migración 016); PostgreSQL en producción con SQLite para desarrollo y
+  pruebas (ADR-005); ventas del POS sin conexión que se envían al volver
+  internet; tutorial de bienvenida; punto de conexión verde/rojo; escáner con
+  ZXing incluido en la app; «Suscripción» en el menú del propietario.
+- Plataforma (etapa 11, parte 2): prueba de integración completa, prueba de
+  edición de catálogos, prueba de navegador del comercio y scripts de datos de
+  demostración por tipo de negocio.
+- Plataforma (etapa 11, parte 1): API y pantalla de administración global
+  para el SUPERADMIN en `/platform` (resumen, negocios, suscripciones,
+  usuarios, soporte y auditoría con exportación a CSV); pruebas de permisos
+  y de métricas de ventas en la CI.
+- Hotel (etapa 9): pantalla «Hoy» con llegadas y salidas, calendario de
+  disponibilidad para mover reservas, habitaciones, cuenta del huésped con
+  consumos que descuentan inventario, abonos en caja, devoluciones, recibo
+  imprimible, tablero de limpieza e informe de ingresos.
+- Servicios y citas (etapa 10): catálogo de servicios, profesionales con
+  horario semanal, agenda de citas que se pueden mover con mouse, dedo o
+  teclado, y cobro de la cita atendida como venta con varios medios de pago
+  y devoluciones parciales.
 - Suscripciones con Mercado Pago: link por plan ligado a un intento de pago,
   webhook con firma HMAC, verificación de cada suscripción y cobro en la API de
   Mercado Pago, confirmación al volver del pago, cancelación de la suscripción
@@ -35,6 +64,12 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
   copias de seguridad con fotos y restauración ensayada, SUPERADMIN desde
   variables de entorno y migraciones 009 a 012 del prototipo.
 
+- Restaurante (etapa 8): mesas, toma de pedidos del mesero con
+  adicionales, tablero de cocina, lista de pedidos con cobro al entregar
+  (efectivo, tarjeta, transferencia o pago digital), carta, recetas con
+  costeo del plato y ajustes del restaurante. Firebase queda aplazado
+  (PEN-32).
+
 ### Changed
 - `commerce`, `returns` y `count_reviews` pasan a `backend/routers/` con
   imports directos (cierra PEN-23 y PEN-24).
@@ -48,9 +83,13 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
   negocio aún no tenga plan (PEN-31).
 
 ### Security
+- `@grpc/grpc-js` 1.14.7 (vía Firebase) y `websocket-driver` 0.8.3: `npm audit`
+  queda sin vulnerabilidades de producción (PEN-09 parcial).
 - react-router 7.18.7 corrige sus vulnerabilidades altas (PEN-09 parcial).
 
 ### Removed
+- Modo escritorio sin conexión (`desktop.ts` y sus pruebas): la app trabaja
+  siempre contra el servidor (cierra PEN-16).
 - Plan Gratis. Un negocio sin plan vigente queda en solo lectura; el plan
   Emprendedor incluye 1 mes de prueba gratis (una vez por negocio y por pagador).
 

@@ -30,12 +30,12 @@ El orden se ajustó después de analizar las dependencias del prototipo:
 | 4 | `feat/suscripciones` | Planes, límites, pagos verificados y página de suscripción + pruebas | Fabián | Frank | 2, 3 | Cerrada (PR #5) |
 | 4b | `chore/sincronizar-prototipo` | Traer al oficial las correcciones del prototipo (PR #9 a #16) en lo ya portado: backend, migraciones numeradas (ADR-004), respaldos automáticos, Prettier, frontend base, PWA, CI con formato y tipos; informe de hallazgos | Frank | Fabián | 4 | Cerrada (PR #7) |
 | 5 | `feat/catalogo` | Productos, categorías, imágenes, importar Excel, SKU automático + pruebas | Frank | Miguel | 4 | Cerrada (PR #9) |
-| 6 | `feat/ventas-caja` | Ventas, POS, caja, checkout, dashboard, reportes y alertas + pruebas | Fabián | Miguel | 5 | En curso |
-| 7 | `feat/inventario-bodega` | Inventario, bodega, movimientos, proveedores, órdenes de compra, conteos y traslados + pruebas | Frank | Fabián | 5 | Pendiente |
-| 8 | `feat/restaurante` | Pedidos, mesas, recetas, cocina, mesero; Firebase solo para pedidos (reglas, funciones y emuladores) + pruebas | Miguel | Fabián | 6 | Pendiente |
-| 9 | `feat/hotel` | Habitaciones, reservas, cargos, abonos, devoluciones, limpieza, ingresos + pruebas | Miguel | Frank | 6, 8 | Pendiente |
-| 10 | `feat/servicios-citas` | Servicios, profesionales y citas + pruebas | Miguel | Fabián | 6 | Pendiente |
-| 11 | `feat/plataforma` | Administración global (SUPERADMIN), soporte de plataforma, prueba de integración completa, datos de demostración | Fabián | Frank | 2–10 | Pendiente |
+| 6 | `feat/ventas-caja` | Ventas, POS, caja, checkout, dashboard, reportes y alertas + pruebas | Fabián | Miguel | 5 | Cerrada (PR #12) |
+| 7 | `feat/inventario-bodega` | Inventario, bodega, movimientos, proveedores, órdenes de compra, conteos y traslados + pruebas | Frank | Fabián | 5 | Cerrada (PR #13) |
+| 8 | `feat/restaurante` | Pedidos, mesas, recetas, cocina, mesero; Firebase solo para pedidos (reglas, funciones y emuladores) + pruebas | Miguel | Fabián | 6 | En curso (Firebase aplazado, PEN-32) |
+| 9 | `feat/hotel` | Habitaciones, reservas, cargos, abonos, devoluciones, limpieza, ingresos + pruebas | Miguel | Frank | 6, 8 | Cerrada (PR #19) |
+| 10 | `feat/servicios-citas` | Servicios, profesionales y citas + pruebas | Miguel | Fabián | 6 | Cerrada (PR #20) |
+| 11 | `feat/plataforma` | Administración global (SUPERADMIN), soporte de plataforma, prueba de integración completa, datos de demostración | Fabián | Frank | 2–10 | Cerrada (PR #22, #23 y #24) |
 | 12 | `docs/cierre` | `openapi.json` + script, README completo, ADR pendientes, 1.0.0 en CHANGELOG, matriz de evidencias completa, lanzadores de Windows | Frank | Miguel | 11 | Pendiente |
 
 **Etapa 7 (23/11/2026):** rama `feat/inventario-bodega` subida, sobre
@@ -62,7 +62,7 @@ Se reparten en las etapas que ya existen:
 | Tema | Etapa afectada | Estado |
 |---|---|---|
 | Importar Excel y SKU automático estaban en ramas sin mezclar del prototipo | 5 | Resuelta: se mezclaron en el prototipo (PR #12); se portan desde `main` |
-| Modo escritorio en `dataService.ts`, `Layout.tsx` y `Login.tsx`: retirarlo o portarlo sin el seed | 3 | Aplazada: `desktop.ts` se porta sin cambios y sin el seed (PEN-16) |
+| Modo escritorio en `dataService.ts`, `Layout.tsx` y `Login.tsx`: retirarlo o portarlo sin el seed | 3 | Resuelta: se retiró en la Sincronización 3 (cierra PEN-16) |
 | `Dashboard` depende de productos, ventas y hotel: portarlo en la etapa 3 o en la 6 | 3, 6 | Decidida: etapa 3 (PEN-14) |
 | Página `/design-preview` | 3 | Decidida: no se porta |
 | Lockfile de Python (PEN-01) | 1 | Por decidir |
@@ -96,6 +96,39 @@ a 7). Abre Frank, revisa Fabián (backend, seguridad y CI). Restaurante,
 hotel y servicios reciben sus cambios en sus propias etapas; Android, el
 escritorio conectado y el despliegue del prototipo quedan por decidir
 (PEN-29).
+
+## Sincronización 3 con el prototipo (03/12/2026)
+
+Rama `chore/sincronizar-prototipo-3`, sobre `main` después del restaurante
+(#18): trae los PR #32 a #40 del prototipo, commit por commit y con su autor.
+
+| Cambio | Autor en el prototipo | Ajuste en el oficial |
+|---|---|---|
+| «Suscripción» en el menú del propietario | Miguel | Ninguno |
+| Escáner con ZXing incluido en la app | Frank | En el lockfile solo entran los paquetes de ZXing |
+| Contraseñas seguras, sesión que se renueva, «mantener sesión» y términos | Frank (con IA) | Migración renumerada a **016**; la prueba activa un plan |
+| Retiro del modo escritorio | Frank | Cierra PEN-16; README y `package.json` del oficial no cambian |
+| PostgreSQL en producción (ADR-005) | Frank | Esquema generado desde el oficial (Mercado Pago, 016); trabajo nuevo en la CI |
+| POS sin conexión, configuración guardada, tutorial, comprobante, punto de conexión, paletas | Frank | Sin conflictos de fondo (PEN-37) |
+
+No se traen la web sin internet (`feat/web-sin-internet`, sin mezclar en el
+prototipo) ni el mesero móvil (solo especificación).
+
+## Sincronización 4 con el prototipo (05/12/2026)
+
+Rama `chore/sincronizar-prototipo-4`, sobre `main` después de la
+Sincronización 3 (#25): trae los PR #41 a #48 del prototipo, commit por
+commit. Todos son de Frank.
+
+| Cambio | Ajuste en el oficial |
+|---|---|
+| Web que abre sin internet e instalable | En `vite.config.ts` solo entra el plugin `offlineShell()` |
+| Limpieza de código, Firebase bajo demanda, menú móvil, Mi cuenta | Ninguno |
+| Dependencias seguras | Lockfile editado a mano (npm 11 lo poda); producción queda en 0 (PEN-09) |
+| Aislamiento entre negocios | Ninguno; la prueba también recorre las rutas de Mercado Pago |
+| Elegir plan desde el inicio | Se conservan las tarjetas de planes del oficial; la prueba se reescribe para «sin plan gratis» y la pasarela propia |
+| Pantallas y operaciones sin conexión | Migración renumerada a **017**; esquema de PostgreSQL regenerado; la prueba activa un plan (PEN-37, PEN-41) |
+| Empleados por negocio, alertas, compras y reportes | Imports combinados con planes y Mercado Pago |
 
 ## Sprints y requisitos
 

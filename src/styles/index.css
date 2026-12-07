@@ -126,8 +126,8 @@
 [data-slot="card"]:not([data-slot="card"] *) {
   border-radius: 1.25rem;
   box-shadow: var(--app-shadow-card);
-  backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
   border: 1px solid var(--border);
   background: var(--card);
   transition: border-color 0.2s ease, background-color 0.2s ease;
@@ -159,13 +159,14 @@
     var(--brand-background);
 }
 
+/* El prefijo -webkit- va ANTES: al revés, el minificador deja solo el prefijado y Chrome pierde el vidrio. */
 .app-sidebar {
   background: var(--brand-surface);
   background: var(--sidebar);
   border: 1px solid var(--sidebar-border);
   box-shadow: var(--app-shadow-chrome);
-  backdrop-filter: blur(18px) saturate(140%);
   -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
 }
 
 /* Scrollbar fina y discreta para el menú lateral. El menú de bodega es largo,
@@ -214,13 +215,26 @@
   height: 0;
 }
 
+/* Menús desplegables del celular (lateral y "Más"), diseño clásico: vidrio esmerilado como el
+   menú del computador. En claro, más sutil que en oscuro; el desenfoque evita que el texto de
+   la página se mezcle con el menú. El diseño editorial los deja planos (editorial.css). */
+.app-mobile-drawer {
+  background: rgba(255, 255, 255, 0.86);
+  box-shadow: var(--app-shadow-chrome);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+}
+.dark .app-mobile-drawer {
+  background: rgba(17, 17, 17, 0.8);
+}
+
 .app-header {
   background: var(--brand-surface);
   background: var(--app-header-bg);
   border: 1px solid var(--border);
   box-shadow: var(--app-shadow-chrome);
-  backdrop-filter: blur(18px) saturate(140%);
   -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
 }
 
 .app-nav-indicator {
@@ -228,16 +242,16 @@
   background: var(--nav-active-bg);
   border: 1px solid var(--nav-active-border);
   box-shadow: var(--nav-active-shadow);
-  backdrop-filter: blur(12px) saturate(150%);
   -webkit-backdrop-filter: blur(12px) saturate(150%);
+  backdrop-filter: blur(12px) saturate(150%);
 }
 
 .app-mobile-nav {
   background: var(--brand-surface);
   background: var(--sidebar);
   border-top: 1px solid var(--sidebar-border);
-  backdrop-filter: blur(18px) saturate(140%);
   -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
 }
 
 /* Números: anchura fija de dígito para que no salten al contar ni en tablas. */
@@ -258,8 +272,22 @@
   --brand-surface: #FFFFFF;
   --brand-soft: #F26A1B14;
 }
-.bg-orange-600, .bg-orange-500 { background-color: var(--brand-primary) !important; }
-.text-orange-600, .text-orange-500, .text-orange-700 { color: var(--brand-primary) !important; }
+/* La escala naranja de Tailwind sigue el color principal del negocio (Configuración → Personalización):
+   las clases orange-* de toda la app cambian con él. Los tonos claros se mezclan con blanco y los oscuros con negro.
+   El ámbar no se toca: es el color de los avisos. */
+:root {
+  --color-orange-50: color-mix(in srgb, var(--brand-primary) 7%, white);
+  --color-orange-100: color-mix(in srgb, var(--brand-primary) 14%, white);
+  --color-orange-200: color-mix(in srgb, var(--brand-primary) 28%, white);
+  --color-orange-300: color-mix(in srgb, var(--brand-primary) 48%, white);
+  --color-orange-400: color-mix(in srgb, var(--brand-primary) 74%, white);
+  --color-orange-500: var(--brand-primary);
+  --color-orange-600: color-mix(in srgb, var(--brand-primary) 88%, black);
+  --color-orange-700: color-mix(in srgb, var(--brand-primary) 74%, black);
+  --color-orange-800: color-mix(in srgb, var(--brand-primary) 60%, black);
+  --color-orange-900: color-mix(in srgb, var(--brand-primary) 48%, black);
+  --color-orange-950: color-mix(in srgb, var(--brand-primary) 32%, black);
+}
 .border-orange-200, .border-orange-300, .border-orange-400 { border-color: color-mix(in srgb, var(--brand-primary) 25%, white) !important; }
 .bg-orange-50 { background-color: var(--brand-soft) !important; }
 .hover\\:bg-orange-700:hover, .hover\\:bg-orange-600:hover { background-color: color-mix(in srgb, var(--brand-primary) 86%, black) !important; }

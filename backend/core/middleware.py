@@ -20,15 +20,16 @@ import sqlite3
 from datetime import datetime, timezone
 
 from fastapi import Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from backend.core.context import _current_identity
 from backend.core.db import connection
 from backend.core.plans import effective_plan_id, subscription_denial
+from backend.core.security import base_employee_permissions, renew_session_if_due
 
 # El webhook de Mercado Pago es público pero exige firma HMAC (ver routers/subscriptions.py).
 PUBLIC_PATHS = {"/api/health", "/api/auth/login", "/api/auth/register", "/api/subscription/plans", "/api/webhooks/mercadopago"}
-SESSION_PATHS = {"/api/auth/me", "/api/auth/logout", "/api/auth/logout-all", "/api/auth/me/preferences", "/api/auth/me/password"}
+SESSION_PATHS = {"/api/auth/me", "/api/auth/logout", "/api/auth/logout-all", "/api/auth/me/preferences", "/api/auth/me/password", "/api/auth/me/accept-terms"}
 # Cualquier usuario del negocio puede saber qué plan rige (para mostrar u ocultar módulos).
 PLAN_INFO_PATH = "/api/subscription/features"
 SUSPENSION_ALLOWED_PATHS = SESSION_PATHS | {"/api/suspension/status", "/api/support/messages", "/api/support/case"}
@@ -182,7 +183,16 @@ def _cashier_allowed(path: str, method: str) -> bool:
     return False
 
 
-def _role_denial(role: str, has_custom_role: bool, path: str, method: str) -> str | None:
+def _owner_settings(path: str, method: str) -> bool:
+    """Lo que configura el negocio: se lo reserva el dueño aunque el permiso del área lo cubra."""
+    if method == "GET":
+        return False
+    if path.startswith("/api/hotel/rooms"):
+        return not path.endswith("/housekeeping")
+    return path.startswith(("/api/services/catalog", "/api/services/professionals"))
+
+
+def _role_denial(role: str, has_custom_role: bool, path: str, method: str, business_type: str | None = None) -> str | None:
     """Mensaje de rechazo por rol base, o None si el rol permite la petición."""
     if role == "superadmin":
         if not (path.startswith("/api/platform/") or path in SESSION_PATHS):
@@ -191,7 +201,12 @@ def _role_denial(role: str, has_custom_role: bool, path: str, method: str) -> st
     if path.startswith("/api/platform/"):
         return "Solo el SUPERADMIN puede administrar la plataforma."
     if role == "cashier" and not has_custom_role:
-        return None if _cashier_allowed(path, method) else "Tu rol de cajero no permite esta operación."
+        if _cashier_allowed(path, method):
+            return None
+        staff = base_employee_permissions(business_type)
+        if staff and required_permission_for_request(path, method) in staff and not _owner_settings(path, method):
+            return None
+        return "Tu rol de empleado no permite esta operación." if staff else "Tu rol de cajero no permite esta operación."
     if role == "business_admin":
         if path == "/api/business/config" and method in {"PUT", "PATCH"}:
             return "Solo el propietario puede cambiar la configuración del negocio."
@@ -207,6 +222,7 @@ def _forbidden(detail: str, **extra) -> JSONResponse:
 SESSION_QUERY = """SELECT u.id,u.business_id,u.email,u.full_name,u.role,u.custom_role_id,u.active,
     u.created_at,b.id AS business_row_id,b.active AS business_active,b.business_type,b.settings_json,
     b.suspension_reason,b.suspension_description,b.suspended_at,s.token_hash,
+    s.expires_at AS session_expires_at,s.persistent AS session_persistent,
     cr.id AS custom_role_row_id,cr.permissions_json AS custom_permissions_json,
     bs.plan_id AS sub_plan_id,bs.status AS sub_status,bs.expires_at AS sub_expires_at
     FROM auth_sessions s JOIN auth_users u ON u.id=s.user_id
@@ -225,6 +241,40 @@ def _custom_permissions(row: sqlite3.Row) -> set[str]:
         return permissions
     except (json.JSONDecodeError, TypeError):
         return set()
+
+
+# --- Operaciones reenviadas (Idempotency-Key) --------------------------------
+# Lo que se hace sin conexión se guarda en el equipo y se reenvía al volver internet.
+# Si la primera vez sí llegó (y solo se perdió la respuesta), el reenvío devuelve la
+# respuesta guardada en lugar de repetir la operación.
+def _replay_key(request: Request, identity: dict) -> str | None:
+    key = request.headers.get("idempotency-key", "").strip()
+    if request.method not in {"POST", "PUT", "PATCH", "DELETE"} or not identity.get("business_id"):
+        return None
+    return key if 8 <= len(key) <= 100 else None
+
+
+def _stored_reply(identity: dict, key: str, method: str, path: str) -> Response | None:
+    with connection() as conn:
+        row = conn.execute("SELECT method,path,status_code,body FROM request_replays WHERE business_id=? AND idempotency_key=?",
+                           (identity["business_id"], key)).fetchone()
+    if not row:
+        return None
+    if (row["method"], row["path"]) != (method, path):
+        return JSONResponse(status_code=409, content={"detail": "Esta clave de operación ya se usó para otra acción."})
+    return Response(content=row["body"], status_code=row["status_code"], media_type="application/json",
+                    headers={"X-Idempotent-Replay": "true"})
+
+
+async def _store_reply(response, identity: dict, key: str, method: str, path: str) -> Response:
+    body = b"".join([chunk async for chunk in response.body_iterator])
+    with connection() as conn:
+        conn.execute("INSERT INTO request_replays (business_id,idempotency_key,user_id,method,path,status_code,body) VALUES (?,?,?,?,?,?,?) "
+                     "ON CONFLICT DO NOTHING",
+                     (identity["business_id"], key, identity["id"], method, path, response.status_code, body.decode("utf-8", "replace")))
+        conn.commit()
+    headers = {k: v for k, v in response.headers.items() if k.lower() != "content-length"}
+    return Response(content=body, status_code=response.status_code, headers=headers, media_type=response.media_type)
 
 
 async def authenticate_and_authorize(request: Request, call_next):
@@ -282,12 +332,21 @@ async def authenticate_and_authorize(request: Request, call_next):
         if module and not _module_enabled(module, path, row["business_row_id"] is not None, row["business_type"], row["settings_json"]):
             return _forbidden("Este módulo no está habilitado en la configuración de tu negocio.")
 
-    denial = _role_denial(role, has_custom_role, path, method)
+    denial = _role_denial(role, has_custom_role, path, method, row["business_type"])
     if denial:
         return _forbidden(denial)
 
+    # La sesión se renueva con el uso; el frontend lee el vencimiento para avisar antes de que se cierre.
+    session_expires = renew_session_if_due(row["token_hash"], row["session_expires_at"], bool(row["session_persistent"]))
     marker = _current_identity.set(identity)
     try:
-        return await call_next(request)
+        replay_key = _replay_key(request, identity)
+        replayed = _stored_reply(identity, replay_key, method, path) if replay_key else None
+        response = replayed or await call_next(request)
+        if replay_key and not replayed and 200 <= response.status_code < 300:
+            response = await _store_reply(response, identity, replay_key, method, path)
     finally:
         _current_identity.reset(marker)
+    if path != "/api/auth/logout":
+        response.headers["X-Session-Expires"] = session_expires
+    return response

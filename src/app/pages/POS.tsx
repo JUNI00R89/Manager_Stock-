@@ -50,8 +50,15 @@ import {
   type DigitalProvider,
   type CashSessionRecord,
   type CreateSaleInput,
+  OfflineError,
 } from '../services/dataService';
-import { isDesktopMode } from '../services/desktop';
+import {
+  canSellOffline,
+  offlineSales,
+  OFFLINE_SALES_EVENT,
+  queueOfflineSale,
+  type OfflineSale,
+} from '../services/offlineSales';
 import { useAuth } from '../context/AuthContext';
 import { canPerformAction } from '../security/permissions';
 import { useBusiness } from '../context/BusinessContext';
@@ -140,6 +147,13 @@ export function POS() {
   const [showCloseTurn, setShowCloseTurn] = useState(false);
   const [closingAmount, setClosingAmount] = useState('');
   const [cashSession, setCashSession] = useState<CashSessionRecord | null>(null);
+  const [queued, setQueued] = useState<OfflineSale[]>(() => (user ? offlineSales(user.id) : []));
+  useEffect(() => {
+    if (!user) return;
+    const refresh = () => setQueued(offlineSales(user.id));
+    window.addEventListener(OFFLINE_SALES_EVENT, refresh);
+    return () => window.removeEventListener(OFFLINE_SALES_EVENT, refresh);
+  }, [user]);
   const [savingSession, setSavingSession] = useState(false);
   const [editingDiscount, setEditingDiscount] = useState<string | null>(null);
   const [discountInput, setDiscountInput] = useState('');
@@ -203,6 +217,10 @@ export function POS() {
     }
     if (cart.length) {
       toast.error('Termina o vacía la venta actual antes de cerrar caja.');
+      return;
+    }
+    if (queued.some(sale => sale.request.cashSessionId === cashSession.id)) {
+      toast.error('Hay ventas hechas sin conexión que no se han enviado. Envíalas antes de cerrar caja.');
       return;
     }
     const amount = Number(closingAmount);
@@ -418,10 +436,8 @@ export function POS() {
             : {}),
         },
       };
-      if (!isDesktopMode()) {
-        localStorage.setItem(pendingKey, JSON.stringify(pending));
-        setPendingPayment(pending);
-      }
+      localStorage.setItem(pendingKey, JSON.stringify(pending));
+      setPendingPayment(pending);
       const sale = await dataService.createSale(pending.request);
       localStorage.removeItem(pendingKey);
       setPendingPayment(null);
@@ -461,6 +477,54 @@ export function POS() {
       setShowReceipt(true);
       toast.success('Venta guardada correctamente', { description: `${sale.id} · ${money(sale.totalPrice)}` });
     } catch (error) {
+      if (error instanceof OfflineError && user) {
+        const request = (JSON.parse(localStorage.getItem(pendingKey) || 'null') as PendingPayment | null)?.request;
+        if (request && canSellOffline(request) && canPerformAction(user, 'sales.offline')) {
+          queueOfflineSale(user.id, request, total);
+          localStorage.removeItem(pendingKey);
+          setPendingPayment(null);
+          setProducts(prev =>
+            prev.map(p => {
+              const sold = cart.filter(item => item.productId === p.id).reduce((sum, item) => sum + item.quantity, 0);
+              return sold ? { ...p, stock: p.stock - sold } : p;
+            }),
+          );
+          setReceiptData({
+            id: request.idempotencyKey,
+            invoiceNumber: 'Pendiente de envío',
+            offline: true,
+            date: new Date().toISOString(),
+            customer: request.customer,
+            items: cart.map((item, index) => ({ ...item, lineKey: `${item.productId}-${index}` })),
+            subtotal,
+            discountAmount,
+            globalDiscount,
+            afterDiscount,
+            tax,
+            total,
+            paymentMethod: request.paymentMethod,
+            splitPayments: request.payments || [],
+            cashReceived: paymentMethod === 'cash' ? Number(cashReceived) : total,
+            change: paymentMethod === 'cash' ? Math.max(0, Number(cashReceived) - total) : 0,
+          });
+          setShowReceipt(true);
+          toast.warning('Sin conexión: la venta quedó guardada en este equipo.', {
+            description: 'Se enviará sola cuando vuelva internet. No cierres caja hasta que se envíe.',
+          });
+          return;
+        }
+        toast.error(
+          canPerformAction(user, 'sales.offline')
+            ? 'Sin conexión no se puede vender fiado.'
+            : 'Tu usuario no tiene permiso para vender sin conexión.',
+          {
+            description: canPerformAction(user, 'sales.offline')
+              ? 'El cupo del cliente se revisa en el servidor: espera a que vuelva internet o cobra de otra forma.'
+              : 'Pide al administrador que lo active en Usuarios y roles, o espera a que vuelva internet.',
+          },
+        );
+        return;
+      }
       if (
         error &&
         typeof error === 'object' &&
@@ -477,9 +541,9 @@ export function POS() {
   };
 
   const handleNewSale = () => {
+    // receiptData se queda hasta la próxima venta: borrarlo aquí cambiaba el título mientras el diálogo se cerraba.
     setShowReceipt(false);
     clearCart();
-    setReceiptData(null);
   };
 
   const handleBarcodeScanned = (code: string, product: Product | null) => {
@@ -1225,9 +1289,13 @@ export function POS() {
         <DialogContent className="max-w-sm max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-green-600">
-              <Check size={20} /> Venta completada
+              <Check size={20} /> {receiptData?.offline ? 'Venta guardada sin conexión' : 'Venta completada'}
             </DialogTitle>
-            <DialogDescription>Recibo generado correctamente</DialogDescription>
+            <DialogDescription>
+              {receiptData?.offline
+                ? 'Se enviará al servidor cuando vuelva internet.'
+                : 'Recibo generado correctamente'}
+            </DialogDescription>
           </DialogHeader>
 
           {receiptData && (
@@ -1330,36 +1398,46 @@ export function POS() {
                 <Button
                   variant="outline"
                   onClick={() => window.print()}
-                  className="border-border text-foreground text-xs"
+                  className={`border-border text-foreground text-xs ${receiptData.offline ? 'col-span-2' : ''}`}
                 >
                   <Printer size={14} className="mr-1" /> Imprimir
                 </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    const msg = `*${config?.name || 'Manager Stock'}*\nComprobante interno: ${receiptData.invoiceNumber}\nFecha: ${new Date(receiptData.date).toLocaleString('es-CO')}\n\n${receiptData.items.map((i: CartItem) => `${i.quantity}x ${i.name} - ${money(itemSubtotal(i))}`).join('\n')}\n\nSubtotal: ${money(receiptData.subtotal)}\nIVA: ${money(receiptData.tax)}\n*Total: ${money(receiptData.total)}*\nMétodo: ${receiptData.paymentMethod === 'cash' ? 'Efectivo' : receiptData.paymentMethod === 'card' ? 'Tarjeta' : receiptData.paymentMethod === 'digital' ? 'Billetera digital' : receiptData.paymentMethod === 'transfer' ? 'Transferencia' : receiptData.paymentMethod === 'credit' ? 'Fiado' : receiptData.paymentMethod === 'split' ? 'Pago dividido' : receiptData.paymentMethod}`;
-                    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
-                  }}
-                  className="border-green-200 text-green-700 dark:border-green-800 dark:text-green-400 text-xs"
-                >
-                  <MessageCircle size={14} className="mr-1" /> WhatsApp
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    const subject = encodeURIComponent(
-                      `Recibo ${receiptData.invoiceNumber} - ${config?.name || 'Manager Stock'}`,
-                    );
-                    const body = encodeURIComponent(
-                      `Comprobante interno: ${receiptData.invoiceNumber}\nFecha: ${new Date(receiptData.date).toLocaleString('es-CO')}\n\n${receiptData.items.map((i: CartItem) => `${i.quantity}x ${i.name} - ${money(itemSubtotal(i))}`).join('\n')}\n\nSubtotal: ${money(receiptData.subtotal)}\nIVA: ${money(receiptData.tax)}\nTotal: ${money(receiptData.total)}\nMétodo: ${receiptData.paymentMethod}`,
-                    );
-                    window.location.href = `mailto:?subject=${subject}&body=${body}`;
-                  }}
-                  className="border-blue-200 text-blue-700 dark:border-blue-800 dark:text-blue-400 text-xs col-span-2"
-                >
-                  <Mail size={14} className="mr-1" /> Enviar por correo
-                </Button>
+                {!receiptData.offline && (
+                  <>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        const msg = `*${config?.name || 'Manager Stock'}*\nComprobante interno: ${receiptData.invoiceNumber}\nFecha: ${new Date(receiptData.date).toLocaleString('es-CO')}\n\n${receiptData.items.map((i: CartItem) => `${i.quantity}x ${i.name} - ${money(itemSubtotal(i))}`).join('\n')}\n\nSubtotal: ${money(receiptData.subtotal)}\nIVA: ${money(receiptData.tax)}\n*Total: ${money(receiptData.total)}*\nMétodo: ${receiptData.paymentMethod === 'cash' ? 'Efectivo' : receiptData.paymentMethod === 'card' ? 'Tarjeta' : receiptData.paymentMethod === 'digital' ? 'Billetera digital' : receiptData.paymentMethod === 'transfer' ? 'Transferencia' : receiptData.paymentMethod === 'credit' ? 'Fiado' : receiptData.paymentMethod === 'split' ? 'Pago dividido' : receiptData.paymentMethod}`;
+                        window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+                      }}
+                      className="border-green-200 text-green-700 dark:border-green-800 dark:text-green-400 text-xs"
+                    >
+                      <MessageCircle size={14} className="mr-1" /> WhatsApp
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        const subject = encodeURIComponent(
+                          `Recibo ${receiptData.invoiceNumber} - ${config?.name || 'Manager Stock'}`,
+                        );
+                        const body = encodeURIComponent(
+                          `Comprobante interno: ${receiptData.invoiceNumber}\nFecha: ${new Date(receiptData.date).toLocaleString('es-CO')}\n\n${receiptData.items.map((i: CartItem) => `${i.quantity}x ${i.name} - ${money(itemSubtotal(i))}`).join('\n')}\n\nSubtotal: ${money(receiptData.subtotal)}\nIVA: ${money(receiptData.tax)}\nTotal: ${money(receiptData.total)}\nMétodo: ${receiptData.paymentMethod}`,
+                        );
+                        window.location.href = `mailto:?subject=${subject}&body=${body}`;
+                      }}
+                      className="border-blue-200 text-blue-700 dark:border-blue-800 dark:text-blue-400 text-xs col-span-2"
+                    >
+                      <Mail size={14} className="mr-1" /> Enviar por correo
+                    </Button>
+                  </>
+                )}
               </div>
+              {receiptData.offline && (
+                <p className="text-xs text-muted-foreground">
+                  El número definitivo del comprobante se asigna cuando la venta llega al servidor. Si el cliente lo
+                  necesita ahora, imprímelo.
+                </p>
+              )}
 
               <Button
                 onClick={handleNewSale}

@@ -131,3 +131,80 @@ autor (ver `CONTRIBUTING.md`).
 | Validación humana | |
 | Limitaciones | |
 | Responsabilidad | Frank Junior Benítez Mosquera (sincronización); Fabián Marín Montoya (revisión de seguridad y cuentas) |
+
+### Etapa 8 — `feat/restaurante`
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Comparación del restaurante del prototipo con la rama (que ya tenía la API de mesas, recetas y pedidos); copia de `orders.py` con adicionales, `test_product_options.py`, la capa de datos, el cobro al entregar y las pantallas; registro de las rutas; revisión de cada archivo en busca de credenciales, URLs e HTML inyectado; detección de PEN-32 y PEN-33; verificación en el navegador integrado; documentación. |
+| Autoría | Fabián Marín Montoya: API de mesas, recetas y pedidos, adicionales en pedidos, capa de datos y cobro al entregar. Miguel Ángel Castilla Bedoya: pantallas del restaurante. Frank Junior Benítez Mosquera: portado, verificación y documentación. |
+| Partes afectadas | `backend/routers/orders.py`, `backend/tests/test_product_options.py`, `src/app/utils/` (restaurante, pedidos, carrito, Firebase inactivo), `src/app/components/PaymentFields.tsx`, `src/app/components/restaurant/`, `src/app/pages/restaurant/`, `src/app/routes.tsx` y documentación. |
+| Validación humana | |
+| Limitaciones | |
+| Responsabilidad | Fabián Marín Montoya (backend y datos); Miguel Ángel Castilla Bedoya (pantallas); Frank Junior Benítez Mosquera (portado) |
+
+### Etapa 9 — `feat/hotel`
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Inventario del hotel en el prototipo; copia de `hotel.py`, seis pruebas, nueve pantallas, el recibo y las rutas; revisión de cada archivo en busca de credenciales, URLs, SQL armado con texto e HTML inyectado (el recibo usa nodos de texto); adaptación de cuatro pruebas a «sin plan gratis»; verificación en el navegador integrado; documentación. |
+| Autoría | Fabián Marín Montoya: API del hotel y sus pruebas. Miguel Ángel Castilla Bedoya: pantallas del hotel. Frank Junior Benítez Mosquera: portado, verificación y documentación. |
+| Partes afectadas | `backend/routers/hotel.py`, `backend/main.py`, `backend/tests/test_hotel_*.py`, `backend/tests/test_restaurant_hotel_regressions.py`, `src/app/pages/hotel/`, `src/app/utils/hotelReceipt.ts`, `src/app/routes.tsx` y documentación. |
+| Validación humana | |
+| Limitaciones | |
+| Responsabilidad | Fabián Marín Montoya (backend); Miguel Ángel Castilla Bedoya (pantallas); Frank Junior Benítez Mosquera (portado) |
+
+### Etapa 10 — `feat/servicios-citas`
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Inventario de servicios y citas en el prototipo; copia de `services.py`, `scheduling.py`, `service_checkout.py`, tres pruebas, dos pantallas y tres componentes; registro de los routers en el orden del prototipo (incluido `appointment_router`); revisión de cada archivo en busca de credenciales, URLs, SQL armado con texto e HTML inyectado; adaptación de tres pruebas a «sin plan gratis» y al plan que incluye roles personalizados; `PaymentFields` traído idéntico desde la etapa 8; verificación en el navegador integrado; documentación. |
+| Autoría | Frank Junior Benítez Mosquera: API de servicios y sus pruebas. Miguel Ángel Castilla Bedoya: pantallas de servicios y citas. Fabián Marín Montoya: `PaymentFields` (mismo commit de contenido que en la etapa 8). |
+| Partes afectadas | `backend/routers/{services,scheduling,service_checkout}.py`, `backend/main.py`, `backend/tests/{test_services_appointments,test_operations,test_revision_tecnica}.py`, `src/app/pages/services/`, `src/app/components/{ProfessionalScheduleDialog,ServiceCheckoutDialog,AppointmentMoveHandle,PaymentFields}.tsx`, `src/app/routes.tsx` y documentación. |
+| Validación humana | |
+| Limitaciones | `test_sales_api.py` (necesita la plataforma, etapa 11) y `test_edit_catalogs.py` (necesita el hotel, etapa 9) no se traen todavía. |
+| Responsabilidad | Frank Junior Benítez Mosquera (backend y portado); Miguel Ángel Castilla Bedoya (pantallas) |
+
+### Etapa 11, parte 1 — `feat/plataforma`
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Inventario de lo que falta del prototipo para la etapa 11 y de qué módulos depende cada archivo; copia de `platform.py`, `PlatformAdmin.tsx` y dos scripts de prueba; registro del router y de la ruta `/platform`; revisión de cada archivo en busca de credenciales, URLs y datos de demostración; paso nuevo en la CI; verificación de la API y de la pantalla con un SUPERADMIN de prueba en una base local; documentación. |
+| Autoría | Frank Junior Benítez Mosquera: API de la plataforma, pruebas, CI y documentación. Miguel Ángel Castilla Bedoya: pantalla `PlatformAdmin.tsx` y su ruta, en la rama `feat/plataforma-pantalla`. |
+| Partes afectadas | `backend/routers/platform.py`, `backend/main.py`, `src/app/pages/PlatformAdmin.tsx`, `src/app/routes.tsx`, `scripts/test_permissions.cjs`, `scripts/test_sale_metrics.cjs`, `.github/workflows/ci.yml` y documentación. |
+| Validación humana | |
+| Limitaciones | La prueba de integración completa, `test_edit_catalogs.py`, la prueba de navegador del comercio y los datos de demostración quedan para la parte 2 (PEN-34). |
+| Responsabilidad | Frank Junior Benítez Mosquera (backend y pruebas); Miguel Ángel Castilla Bedoya (pantalla) |
+
+### Etapa 11, parte 2 — `feat/plataforma-integracion`
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Copia de `test_sales_api.py`, `test_edit_catalogs.py`, `test_commerce_browser.py` y tres scripts de datos de demostración; adaptación de las dos primeras pruebas a «sin plan gratis» (plan «Sin plan» en solo lectura y activación de un plan antes de operar); revisión de los scripts (bloqueo en producción, sin URLs ni datos reales); ejecución de los scripts en una base temporal, donde se encontró que los negocios de demostración quedaban sin plan; con aprobación del responsable, el seed prepara la base y les activa un plan (PEN-35, cerrado); documentación. |
+| Autoría | Frank Junior Benítez Mosquera. |
+| Partes afectadas | `backend/tests/{test_sales_api,test_edit_catalogs,test_commerce_browser}.py`, `scripts/{seed_demo_data,seed_hotel_demo_data,seed_fake_sales_products}.py`, `.gitignore` y documentación. |
+| Validación humana | |
+| Limitaciones | PEN-36 (pruebas de navegador sin plan). |
+| Responsabilidad | Frank Junior Benítez Mosquera |
+
+### Sincronización 3 — `chore/sincronizar-prototipo-3`
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Revisión de los PR #32 a #40 del prototipo; aplicación commit por commit conservando autor y fecha; resolución de conflictos en `middleware.py` (sesión que se renueva junto con Mercado Pago y planes), `routes.tsx`, `dataService.ts`, `subscriptions.py`, `Layout.tsx`, `SessionGuards.tsx`, la CI y tres pruebas; renumeración de la migración de sesión a 016; adaptación de pruebas a «sin plan gratis» y a PostgreSQL; regeneración del esquema de PostgreSQL desde el oficial; ADR-005; documentación. |
+| Autoría | Frank Junior Benítez Mosquera; el menú de Suscripción es de Miguel Ángel Castilla Bedoya (commit con su autoría). El commit de cuentas figura en el prototipo con autor «Claude»: se escribió con asistencia de IA en una sesión de Frank y aquí queda a su nombre, con el uso de IA declarado en este archivo. |
+| Partes afectadas | Backend: `core/{middleware,security,db,config,pg}.py`, `main.py`, `migrations.py`, `routers/{auth,business,platform,sales,commerce,orders,suppliers,inventory_reports}.py`, `services/{subscriptions,inventory}.py`, `schemas.py`, migración 016, `database/postgres/schema.sql`, `scripts/generate_postgres_schema.py`, `scripts/seed_demo_data.py` y pruebas. Frontend: cuentas, sesión, términos, POS sin conexión, tutorial, apariencia, escáner y retiro de `desktop.ts`. CI y documentación. |
+| Validación humana | |
+| Limitaciones | PEN-37 a PEN-40. |
+| Responsabilidad | Frank Junior Benítez Mosquera |
+
+### Sincronización 4 — `chore/sincronizar-prototipo-4`
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Revisión de los PR #41 a #48 del prototipo; aplicación commit por commit conservando autor y fecha; resolución de conflictos en `vite.config.ts`, `package.json` y el lockfile (editado a mano y validado con `npm ci`), `LandingPage.tsx`, `Subscription.tsx` y su prueba, `dataService.ts`, `Layout.tsx`, `middleware.py` y `Products.tsx`; renumeración de la migración de operaciones reenviadas a 017 y regeneración del esquema de PostgreSQL; adaptación de pruebas a «sin plan gratis»; verificación de la app compilada con el servidor encendido y apagado; documentación. |
+| Autoría | Frank Junior Benítez Mosquera. |
+| Partes afectadas | Backend: `core/middleware.py`, `main.py`, routers de empleados, alertas, compras y reportes, migración 017, `database/postgres/schema.sql` y pruebas. Frontend: `vite.config.ts`, servicio de la app sin conexión (`sw.js`), cola de operaciones, lecturas guardadas, instalar la app, elegir plan, menú móvil y Mi cuenta. Dependencias y documentación. |
+| Validación humana | |
+| Limitaciones | PEN-09 (vulnerabilidades de desarrollo), PEN-37 y PEN-41. |
+| Responsabilidad | Frank Junior Benítez Mosquera |

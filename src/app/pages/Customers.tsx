@@ -11,7 +11,6 @@ import { canPerformAction } from '../security/permissions';
 import { toastError } from '../utils/notifications';
 import { toast } from 'sonner';
 import { CustomerCreditDialog } from '../components/CustomerCreditDialog';
-import { isDesktopMode } from '../services/desktop';
 import { formatMoney as money } from '../utils/restaurantFormat';
 import { useDesignMode } from '../context/DesignModeContext';
 import { EditorialHeader } from '../components/editorial/EditorialBlocks';
@@ -162,11 +161,9 @@ export function Customers() {
                 >
                   Historial
                 </Button>
-                {!isDesktopMode() && (
-                  <Button variant="outline" className="min-h-11" onClick={() => setCreditOf(c)}>
-                    Fiado
-                  </Button>
-                )}
+                <Button variant="outline" className="min-h-11" onClick={() => setCreditOf(c)}>
+                  Fiado
+                </Button>
               </div>
             </article>
           ))}
@@ -202,8 +199,15 @@ export function Customers() {
                   e.preventDefault();
                   setBusy(true);
                   try {
-                    await saveCustomer(form);
+                    const saved = await saveCustomer(form);
                     setForm(null);
+                    if (saved.queued) {
+                      setCustomers(prev => [saved, ...prev]);
+                      toast.warning('Sin conexión: el cliente quedó guardado en este equipo.', {
+                        description: 'Se crea en el servidor cuando vuelva internet.',
+                      });
+                      return;
+                    }
                     await load();
                     toast.success('Cliente guardado.');
                   } catch (err) {

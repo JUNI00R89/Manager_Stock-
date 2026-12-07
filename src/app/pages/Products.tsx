@@ -24,10 +24,9 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Badge } from '../components/ui/badge';
 import { dataService } from '../services/dataService';
-import { isDesktopMode } from '../services/desktop';
 import { useBusiness } from '../context/BusinessContext';
 import { useAuth } from '../context/AuthContext';
-import { canAccessPath } from '../security/permissions';
+import { canAccessPath, rolePermissions } from '../security/permissions';
 import { usePlanFeatures } from '../components/PlanGate';
 import { cheapestPlanWith } from '../utils/plans';
 import type { Product } from '../utils/types';
@@ -40,25 +39,9 @@ export function Products() {
   const { isFoodBusiness, config } = useBusiness();
   const { user } = useAuth();
   const { isEditorial } = useDesignMode();
-  const isCustomRole = Boolean(user?.customRoleId);
-  const canViewInventory = canAccessPath(
-    '/warehouse/movements',
-    user?.role,
-    config,
-    isCustomRole ? (user?.permissions ?? []) : undefined,
-  );
-  const canCreateProduct = canAccessPath(
-    '/products/new',
-    user?.role,
-    config,
-    isCustomRole ? (user?.permissions ?? []) : undefined,
-  );
-  const canEditProduct = canAccessPath(
-    '/products/current/edit',
-    user?.role,
-    config,
-    isCustomRole ? (user?.permissions ?? []) : undefined,
-  );
+  const canViewInventory = canAccessPath('/warehouse/movements', user?.role, config, rolePermissions(user));
+  const canCreateProduct = canAccessPath('/products/new', user?.role, config, rolePermissions(user));
+  const canEditProduct = canAccessPath('/products/current/edit', user?.role, config, rolePermissions(user));
   const [products, setProducts] = useState<Product[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Todas');
@@ -67,7 +50,7 @@ export function Products() {
   const [importOpen, setImportOpen] = useState(false);
   const importAllowed = usePlanFeatures().has('product_import');
   const [optionsOpen, setOptionsOpen] = useState(false);
-  const canManageOptions = isFoodBusiness && canEditProduct && !isDesktopMode();
+  const canManageOptions = isFoodBusiness && canEditProduct;
 
   const load = async () => {
     try {

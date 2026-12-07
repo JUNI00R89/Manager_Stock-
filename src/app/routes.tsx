@@ -3,8 +3,9 @@ const Account = lazy(() => import('./pages/Account').then(module => ({ default: 
 import { createBrowserRouter, Navigate, useLocation, useNavigate, useRouteError } from 'react-router';
 import { useAuth } from './context/AuthContext';
 import { useBusiness } from './context/BusinessContext';
-import { canAccessPath } from './security/permissions';
-import { isInstalledApp } from './services/desktop';
+import { canAccessPath, rolePermissions } from './security/permissions';
+import { isInstalledApp } from './services/installedApp';
+import { homeAfterSetup } from './utils/chosenPlan';
 const Login = lazy(() => import('./pages/Login').then(module => ({ default: module.Login })));
 const Register = lazy(() => import('./pages/Register').then(module => ({ default: module.Register })));
 const BusinessSetup = lazy(() => import('./pages/BusinessSetup').then(module => ({ default: module.BusinessSetup })));
@@ -51,6 +52,10 @@ const Notifications = lazy(() => import('./pages/Notifications').then(module => 
 const Reports = lazy(() => import('./pages/Reports').then(module => ({ default: module.Reports })));
 const Customers = lazy(() => import('./pages/Customers').then(module => ({ default: module.Customers })));
 const Billing = lazy(() => import('./pages/Billing').then(module => ({ default: module.Billing })));
+const Appointments = lazy(() =>
+  import('./pages/services/Appointments').then(module => ({ default: module.Appointments })),
+);
+const Services = lazy(() => import('./pages/services/Services').then(module => ({ default: module.Services })));
 const Subscription = lazy(() => import('./pages/Subscription').then(module => ({ default: module.Subscription })));
 const SubscriptionCheckout = lazy(() =>
   import('./pages/SubscriptionCheckout').then(module => ({ default: module.SubscriptionCheckout })),
@@ -58,11 +63,34 @@ const SubscriptionCheckout = lazy(() =>
 const Settings = lazy(() => import('./pages/Settings').then(module => ({ default: module.Settings })));
 const UsersRoles = lazy(() => import('./pages/UsersRoles').then(module => ({ default: module.UsersRoles })));
 const ActivityLog = lazy(() => import('./pages/ActivityLog').then(module => ({ default: module.ActivityLog })));
+const Tables = lazy(() => import('./pages/restaurant/Tables').then(module => ({ default: module.Tables })));
+const Kitchen = lazy(() => import('./pages/restaurant/Kitchen').then(module => ({ default: module.Kitchen })));
+const Waiter = lazy(() => import('./pages/restaurant/Waiter').then(module => ({ default: module.Waiter })));
+const Orders = lazy(() => import('./pages/restaurant/Orders').then(module => ({ default: module.Orders })));
+const RestaurantCatalog = lazy(() =>
+  import('./pages/restaurant/Catalog').then(module => ({ default: module.Catalog })),
+);
+const RestaurantSettingsPage = lazy(() =>
+  import('./pages/restaurant/Settings').then(module => ({ default: module.RestaurantSettingsPage })),
+);
+const Recipes = lazy(() => import('./pages/restaurant/Recipes').then(module => ({ default: module.Recipes })));
 const SuspendedBusiness = lazy(() =>
   import('./pages/SuspendedBusiness').then(module => ({ default: module.SuspendedBusiness })),
 );
+const PlatformAdmin = lazy(() => import('./pages/PlatformAdmin').then(module => ({ default: module.PlatformAdmin })));
 const LandingPage = lazy(() => import('./pages/LandingPage').then(module => ({ default: module.LandingPage })));
 const Downloads = lazy(() => import('./pages/Downloads').then(module => ({ default: module.Downloads })));
+const HotelToday = lazy(() => import('./pages/hotel/Today').then(module => ({ default: module.HotelToday })));
+const HotelIncome = lazy(() => import('./pages/hotel/Income').then(module => ({ default: module.HotelIncome })));
+const Rooms = lazy(() => import('./pages/hotel/Rooms').then(module => ({ default: module.Rooms })));
+const Availability = lazy(() =>
+  import('./pages/hotel/Availability').then(module => ({ default: module.Availability })),
+);
+const Housekeeping = lazy(() =>
+  import('./pages/hotel/Housekeeping').then(module => ({ default: module.Housekeeping })),
+);
+const Terms = lazy(() => import('./pages/Legal').then(module => ({ default: module.Terms })));
+const Privacy = lazy(() => import('./pages/Legal').then(module => ({ default: module.Privacy })));
 import { AppShell } from './components/AppShell';
 import { PlanGate } from './components/PlanGate';
 
@@ -123,8 +151,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   if (location.pathname === '/suspended')
     return <Navigate to={isConfigured ? '/dashboard' : '/business-setup'} replace />;
   if (location.pathname !== '/business-setup' && !isConfigured) return <Navigate to="/business-setup" replace />;
-  if (!canAccessPath(location.pathname, user.role, config, user.customRoleId ? (user.permissions ?? []) : undefined))
-    return <AccessDenied />;
+  if (!canAccessPath(location.pathname, user.role, config, rolePermissions(user))) return <AccessDenied />;
   return <>{children}</>;
 }
 
@@ -137,7 +164,7 @@ function BusinessSetupRoute({ children }: { children: React.ReactNode }) {
   if (!user) return <Navigate to="/login" replace />;
   if (user.role === 'superadmin') return <Navigate to="/platform" replace />;
   if (user.businessActive === false) return <Navigate to="/suspended" replace />;
-  if (isConfigured && !reconfiguring) return <Navigate to="/dashboard" replace />;
+  if (isConfigured && !reconfiguring) return <Navigate to={homeAfterSetup()} replace />;
   if (user.role !== 'owner') return <AccessDenied />;
   return <>{children}</>;
 }
@@ -219,6 +246,8 @@ export const router = createBrowserRouter([
     <PublicRoute>{isInstalledApp() ? <Navigate to="/login" replace /> : <LandingPage />}</PublicRoute>,
   ),
   appRoute('/descargas', <Downloads />),
+  appRoute('/terminos', <Terms />),
+  appRoute('/privacidad', <Privacy />),
   appRoute(
     '/login',
     <PublicRoute>
@@ -238,6 +267,7 @@ export const router = createBrowserRouter([
     </BusinessSetupRoute>,
   ),
   appRoute('/suspended', protect(<SuspendedBusiness />)),
+  appRoute('/platform', protect(<PlatformAdmin />)),
   {
     // Ruta sin path: aporta el marco persistente y la protección compartida.
     element: protect(<AppShell />),
@@ -300,9 +330,23 @@ export const router = createBrowserRouter([
       { path: 'warehouse/movements', element: <Movements /> },
       { path: 'warehouse/reports', element: <WarehouseReports /> },
       { path: 'warehouse/settings', element: <WarehouseSettings /> },
+      { path: 'restaurant/tables', element: <Tables /> },
+      { path: 'restaurant/kitchen', element: <Kitchen /> },
+      { path: 'restaurant/waiter', element: <Waiter /> },
+      { path: 'restaurant/orders', element: <Orders /> },
+      { path: 'restaurant/catalog', element: <RestaurantCatalog /> },
+      { path: 'restaurant/recipes', element: <Recipes /> },
+      { path: 'restaurant/settings', element: <RestaurantSettingsPage /> },
       { path: 'customers', element: <Customers /> },
+      { path: 'services', element: <Services /> },
+      { path: 'services/appointments', element: <Appointments /> },
       { path: 'billing', element: <Billing /> },
       { path: 'notifications', element: <Notifications /> },
+      { path: 'hotel/today', element: <HotelToday /> },
+      { path: 'hotel/income', element: <HotelIncome /> },
+      { path: 'hotel/rooms', element: <Rooms /> },
+      { path: 'hotel/availability', element: <Availability /> },
+      { path: 'hotel/housekeeping', element: <Housekeeping /> },
       { path: 'users-roles', element: <UsersRoles /> },
       { path: 'subscription', element: <Subscription /> },
       { path: 'subscription/checkout', element: <SubscriptionCheckout /> },

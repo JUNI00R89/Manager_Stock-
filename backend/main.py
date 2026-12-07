@@ -19,7 +19,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from backend.core.config import CORS_EXTRA_ORIGINS, CORS_ORIGIN_REGEX, DB_PATH, SCHEMA_PATH
+from backend.core.config import CORS_EXTRA_ORIGINS, CORS_ORIGIN_REGEX, DB_PATH, SCHEMA_PATH, USES_POSTGRES
 from backend.core.db import connection, timestamp_iso
 from backend.core.middleware import authenticate_and_authorize
 from backend.core.schema import init_database
@@ -33,18 +33,26 @@ from backend.routers import (
     commerce,
     count_reviews,
     customer_credit,
+    hotel,
     inventory,
     inventory_counts,
     inventory_reports,
     inventory_transfers,
+    orders,
+    platform,
     product_options,
     purchase_orders,
+    recipes,
     returns,
     sales,
+    scheduling,
+    service_checkout,
+    services,
     subscriptions,
     suppliers,
     support,
     system,
+    tables,
     template_requests,
 )
 from backend.services.template_requests import deliver_pending
@@ -72,6 +80,16 @@ def prepare_database() -> None:
     import os
     from backend.backups import create_backup
     from backend.core.db import table_exists
+    if USES_POSTGRES:
+        # Base nueva: el esquema final ya traducido (scripts/generate_postgres_schema.py). Los respaldos los hace el proveedor.
+        with connection() as conn:
+            if not table_exists(conn, 'businesses'):
+                conn.executescript((SCHEMA_PATH.parent / 'postgres' / 'schema.sql').read_text(encoding='utf-8'))
+            from backend.migrations import migrate
+            migrate(conn)
+        ensure_env_superadmin()
+        run_maintenance()
+        return
     with connection() as conn:
         if table_exists(conn, 'businesses'):
             applied = {r[0] for r in conn.execute('SELECT version FROM schema_migrations')} if table_exists(conn, 'schema_migrations') else set()
@@ -119,7 +137,7 @@ async def lifespan(_app: FastAPI):
     import os
     from backend.core.config import DB_PATH
     from backend.backups import backup_worker
-    backup_task = asyncio.create_task(backup_worker(DB_PATH)) if os.getenv('MANAGER_STOCK_AUTO_BACKUP', '1') != '0' else None
+    backup_task = asyncio.create_task(backup_worker(DB_PATH)) if os.getenv('MANAGER_STOCK_AUTO_BACKUP', '1') != '0' and not USES_POSTGRES else None
     task = asyncio.create_task(maintenance_worker())
     try:
         yield
@@ -150,19 +168,20 @@ app.add_middleware(
     # La sesión viaja en el encabezado Authorization, no en cookies.
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type"],
-    expose_headers=["Retry-After"],
+    allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
+    expose_headers=["Retry-After", "X-Session-Expires"],
 )
 # Orden de registro del prototipo: auth, business, subscriptions, platform, support,
 # system, catalog, sales, suppliers, inventory, purchase_orders, inventory_counts,
 # inventory_transfers, inventory_reports, cash, hotel, services, orders, tables, recipes.
 for module in (
-    auth, business, subscriptions, support, system, catalog, sales, suppliers,
+    auth, business, subscriptions, platform, support, system, catalog, sales, suppliers,
     inventory, purchase_orders, inventory_counts, inventory_transfers,
-    inventory_reports, cash, product_options,
-    commerce, customer_credit, returns, count_reviews, template_requests,
+    inventory_reports, cash, hotel, services, orders, tables, recipes, product_options,
+    commerce, customer_credit, returns, scheduling, service_checkout, count_reviews, template_requests,
 ):
     app.include_router(module.router)
+app.include_router(scheduling.appointment_router)
 
 
 

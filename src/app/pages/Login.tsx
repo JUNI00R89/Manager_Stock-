@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { InstallAppButton } from '../components/InstallApp';
 import { useNavigate, Link } from 'react-router';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/button';
@@ -14,20 +15,18 @@ import {
   ChartNoAxesCombined,
   PackageCheck,
   Activity,
-  Monitor,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { toastError } from '../utils/notifications';
-import { DESKTOP_DEMO_ACCOUNTS, isDesktopMode } from '../services/desktop';
 
 export function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [remember, setRemember] = useState(false);
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
-  const desktopMode = isDesktopMode();
 
   const goToApp = (loggedUser: { name?: string; role: string; businessActive?: boolean }) => {
     toast.success(`Bienvenido${loggedUser.name ? `, ${loggedUser.name}` : ''}`);
@@ -45,26 +44,11 @@ export function Login() {
     e.preventDefault();
     setLoading(true);
     try {
-      const loggedUser = await login(email, password);
+      const loggedUser = await login(email, password, remember);
       if (!loggedUser) throw new Error('No se pudo iniciar sesión.');
       goToApp(loggedUser);
     } catch (error) {
       toastError(error, 'No se pudo iniciar sesión. Verifica tus credenciales y que el backend esté ejecutándose.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleDemo = async (demoEmail: string, demoPassword: string) => {
-    setEmail(demoEmail);
-    setPassword(demoPassword);
-    setLoading(true);
-    try {
-      const loggedUser = await login(demoEmail, demoPassword);
-      if (!loggedUser) throw new Error('No se pudo iniciar sesión con la cuenta demo.');
-      goToApp(loggedUser);
-    } catch (error) {
-      toastError(error, 'No se pudo iniciar sesión con la cuenta demo.');
     } finally {
       setLoading(false);
     }
@@ -186,6 +170,20 @@ export function Login() {
                   </button>
                 </div>
               </div>
+              <label className="flex items-start gap-2 text-sm text-slate-600">
+                <input
+                  type="checkbox"
+                  checked={remember}
+                  onChange={e => setRemember(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 flex-shrink-0 accent-orange-600"
+                />
+                <span>
+                  Mantener sesión iniciada
+                  <span className="block text-xs text-slate-400">
+                    30 días en este equipo. No lo uses en equipos compartidos.
+                  </span>
+                </span>
+              </label>
               <Button
                 type="submit"
                 disabled={loading}
@@ -203,38 +201,11 @@ export function Login() {
                 )}
               </Button>
             </form>
-            {desktopMode && (
-              <div className="mt-5 rounded-3xl border border-orange-200 bg-orange-50/70 p-4">
-                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[.14em] text-orange-700">
-                  <Monitor size={14} /> Modo escritorio
-                </div>
-                <p className="mt-1.5 text-xs leading-5 text-slate-600">
-                  Datos y cuentas demo incluidos en la app. Elige un negocio para entrar con un clic.
-                </p>
-                <div className="mt-3 grid grid-cols-2 gap-2">
-                  {DESKTOP_DEMO_ACCOUNTS.map(account => (
-                    <button
-                      key={account.email}
-                      type="button"
-                      disabled={loading}
-                      onClick={() => void handleDemo(account.email, account.password)}
-                      className="rounded-3xl border border-orange-200/80 bg-white px-3 py-2 text-left shadow-sm transition hover:border-orange-300 hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      <span className="block text-xs font-semibold text-slate-800">{account.label}</span>
-                      <span className="mt-0.5 block text-[10px] font-medium uppercase tracking-wide text-slate-500">
-                        {account.detail}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
+            <InstallAppButton variant="login" />
             <div className="mt-6 flex gap-3 rounded-3xl border border-slate-200 bg-slate-50 p-3.5">
               <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
               <p className="text-xs leading-5 text-slate-600">
-                {desktopMode
-                  ? 'Aplicación de escritorio: las cuentas demo están incluidas en este equipo y los cambios se guardan localmente.'
-                  : 'La cuenta y los permisos se validan en el servidor. No se aceptan credenciales de demostración.'}
+                La cuenta y los permisos se validan en el servidor. No se aceptan credenciales de demostración.
               </p>
             </div>
             <p className="mt-7 text-center text-sm text-slate-500">
