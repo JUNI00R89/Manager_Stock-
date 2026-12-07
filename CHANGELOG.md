@@ -23,6 +23,10 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
   pruebas (ADR-005); ventas del POS sin conexión que se envían al volver
   internet; tutorial de bienvenida; punto de conexión verde/rojo; escáner con
   ZXing incluido en la app; «Suscripción» en el menú del propietario.
+- Solicitud de plantilla a medida desde la configuración del negocio, con costo
+  estimado (migración 015). El SUPERADMIN las ve en el Resumen de la plataforma
+  y las marca como atendidas; cada negocio puede tener una por atender. El aviso
+  por correo es opcional.
 - Plataforma (etapa 11, parte 2): prueba de integración completa, prueba de
   edición de catálogos, prueba de navegador del comercio y scripts de datos de
   demostración por tipo de negocio.

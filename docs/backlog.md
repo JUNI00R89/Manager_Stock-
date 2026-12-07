@@ -77,6 +77,6 @@ Sprints: ver [`docs/sprints/`](sprints/README.md). Etapas:
 
 | Elemento | Origen | Rama / PR | Estado |
 |---|---|---|---|
-| Solicitud de plantillas a medida con cotización | Propuesta de Fabián Marín Montoya | `feat/solicitud-plantilla-a-medida` | En revisión (sin mezclar por decisión del equipo) |
+| Solicitud de plantillas a medida con cotización | Propuesta de Fabián Marín Montoya | `feat/solicitud-plantilla-a-medida` | Terminada; el equipo decide si se mezcla (#10) |
 | Migraciones numeradas y respaldos automáticos (ADR-004) | Sincronización con el prototipo | #7 | Hecho |
 | Informe de hallazgos de seguridad | Revisión técnica del 15/11/2026 | #7 | Hecho; correcciones por etapa |

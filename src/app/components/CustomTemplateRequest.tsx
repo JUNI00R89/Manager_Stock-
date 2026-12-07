@@ -8,10 +8,10 @@ import { Input } from './ui/input';
 import { Textarea } from './ui/textarea';
 
 type Range = { minimum: number; maximum: number };
-type Rates = { base: Range; options: Record<string, Range & { label: string }> };
 type Receipt = Range & { id: string };
+type Rates = { base: Range; options: Record<string, Range & { label: string }>; pending: Receipt | null };
 const money = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 });
-const rangeText = (range: Range) => `$${money.format(range.minimum)} – $${money.format(range.maximum)} COP`;
+export const rangeText = (range: Range) => `$${money.format(range.minimum)} – $${money.format(range.maximum)} COP`;
 
 export function CustomTemplateRequest() {
   const { user } = useAuth();
@@ -30,7 +30,9 @@ export function CustomTemplateRequest() {
   async function loadRates() {
     setError('');
     try {
-      setRates(await api<Rates>('/template-requests/rates'));
+      const loaded = await api<Rates>('/template-requests');
+      setRates(loaded);
+      setReceipt(loaded.pending);
     } catch {
       setError('No pudimos cargar las tarifas. Comprueba tu conexión.');
     }
@@ -81,7 +83,7 @@ export function CustomTemplateRequest() {
       onOpenChange={value => {
         if (busy) return;
         setOpen(value);
-        if (value && !rates) void loadRates();
+        if (value) void loadRates();
       }}
     >
       <DialogTrigger asChild>

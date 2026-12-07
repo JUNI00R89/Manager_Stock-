@@ -38,7 +38,7 @@ y los aplica `backend/migrations.py`, registrándolos en `schema_migrations`
 | 008_digital_payment_provider | Proveedor y referencia de pagos digitales | Ventas |
 | 013_mercadopago_subscriptions | Suscripciones con Mercado Pago, sin plan gratis y con prueba de un mes | Suscripciones |
 | 014_mercadopago_own_checkout | Pasarela de pago propia con Mercado Pago | Suscripciones |
+| 015_template_requests | Solicitudes de plantillas a medida | Plantillas |
 
 Los números 009 a 012 quedan reservados para las migraciones del prototipo
-(fiado, menú por usuario, adicionales y tabla `users` antigua) y el 015 para
-la rama de plantillas a medida; ver la regla en ADR-004.
+(fiado, menú por usuario, adicionales y tabla `users` antigua); ver la regla en ADR-004.

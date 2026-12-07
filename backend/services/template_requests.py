@@ -24,16 +24,18 @@ def estimate(keys):
 
 
 def deliver_pending():
-    host = os.getenv("MS_SMTP_HOST")
-    sender = os.getenv("MS_SMTP_FROM")
-    recipient = os.getenv("MS_TEMPLATE_REQUESTS_TO")
+    """Avisa al buzón comercial. Es opcional: el SUPERADMIN siempre ve las solicitudes en la plataforma."""
+    host = os.getenv("MANAGER_STOCK_SMTP_HOST")
+    user = os.getenv("MANAGER_STOCK_SMTP_USER")
+    sender = os.getenv("MANAGER_STOCK_SMTP_FROM") or user
+    recipient = os.getenv("MANAGER_STOCK_TEMPLATE_REQUESTS_TO")
     if not all((host, sender, recipient)):
         return
     for _ in range(5):
         with connection() as conn:
             # Reserva atómica; al reiniciar se recuperan reservas vencidas.
             row = conn.execute("""UPDATE template_requests SET next_attempt=datetime('now','+5 minutes')
-                WHERE id=(SELECT id FROM template_requests WHERE sent_at IS NULL
+                WHERE id=(SELECT id FROM template_requests WHERE sent_at IS NULL AND attended_at IS NULL
                 AND next_attempt<=CURRENT_TIMESTAMP ORDER BY next_attempt,created_at LIMIT 1)
                 RETURNING *""").fetchone()
         if row is None:
@@ -42,12 +44,15 @@ def deliver_pending():
             message = EmailMessage()
             message["From"], message["To"] = sender, recipient
             message["Subject"] = f"Plantilla a medida · {row['id']}"
-            message["Message-ID"] = f"<template-{row['id']}@{sender.split('@')[-1]}>"
-            message.set_content(f"{row['body']}\nEstimado de desarrollo: {row['total_min']:,} a {row['total_max']:,} COP")
-            with smtplib.SMTP(host, int(os.getenv("MS_SMTP_PORT", "587")), timeout=10) as smtp:
-                smtp.starttls(context=ssl.create_default_context())
-                if os.getenv("MS_SMTP_USER"):
-                    smtp.login(os.environ["MS_SMTP_USER"], os.environ["MS_SMTP_PASSWORD"])
+            message["Message-ID"] = f"<template-{row['id']}@manager-stock>"
+            total = f"{row['total_min']:,} a {row['total_max']:,} COP".replace(",", ".")
+            message.set_content(f"{row['body']}\nEstimado de desarrollo: {total}")
+            port, context = int(os.getenv("MANAGER_STOCK_SMTP_PORT") or 587), ssl.create_default_context()
+            with smtplib.SMTP_SSL(host, port, timeout=10, context=context) if port == 465 else smtplib.SMTP(host, port, timeout=10) as smtp:
+                if port != 465:
+                    smtp.starttls(context=context)
+                if user:
+                    smtp.login(user, os.environ["MANAGER_STOCK_SMTP_PASSWORD"])
                 smtp.send_message(message)
         except (OSError, smtplib.SMTPException, KeyError, ValueError):
             logging.getLogger(__name__).warning("Envío de plantilla pendiente: %s", row["id"])

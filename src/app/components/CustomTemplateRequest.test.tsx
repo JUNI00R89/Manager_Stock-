@@ -14,6 +14,7 @@ describe('solicitud de plantilla', () => {
       .mockResolvedValueOnce({
         base: { minimum: 350000, maximum: 550000 },
         options: { reports: { label: 'Reportes', minimum: 120000, maximum: 250000 } },
+        pending: null,
       })
       .mockRejectedValueOnce(new Error('Sin conexión'))
       .mockResolvedValueOnce({ id: 'solicitud-123', minimum: 470000, maximum: 800000 });
@@ -33,5 +34,13 @@ describe('solicitud de plantilla', () => {
     fireEvent.click(send);
     expect(await screen.findByText(/solicitud-123/)).toBeInTheDocument();
     expect(vi.mocked(api).mock.calls[1]).toEqual(vi.mocked(api).mock.calls[2]);
+  });
+
+  it('muestra la solicitud pendiente al volver a entrar', async () => {
+    const pending = { id: 'solicitud-9', minimum: 350000, maximum: 550000 };
+    vi.mocked(api).mockResolvedValueOnce({ base: pending, options: {}, pending });
+    render(<CustomTemplateRequest />);
+    fireEvent.click(screen.getByRole('button', { name: /Solicitar una plantilla/ }));
+    expect(await screen.findByText(/solicitud-9/)).toBeInTheDocument();
   });
 });

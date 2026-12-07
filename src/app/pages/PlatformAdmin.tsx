@@ -59,6 +59,7 @@ import {
 import { ConfirmActionDialog } from '../components/ConfirmActionDialog';
 import { Card } from '../components/ui/card';
 import { SupportCenter } from '../components/SupportCenter';
+import { PlatformTemplateRequests } from '../components/PlatformTemplateRequests';
 import { formatMoney as money } from '../utils/restaurantFormat';
 
 interface PlatformStats {
@@ -145,6 +146,7 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   subscription_request_cancelled: 'Solicitud de suscripción cancelada',
   support_reply: 'Respuesta de soporte',
   support_case_status: 'Estado de caso actualizado',
+  template_request_attended: 'Solicitud de plantilla atendida',
 };
 const DETAIL_LABELS: Record<string, string> = {
   active: 'Activo',
@@ -1092,6 +1094,7 @@ export function PlatformAdmin() {
 
         {activeTab === 'overview' && (
           <div className="space-y-6">
+            <PlatformTemplateRequests />
             <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <MetricCard
                 label="Negocios registrados"
