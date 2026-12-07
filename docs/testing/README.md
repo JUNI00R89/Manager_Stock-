@@ -19,7 +19,8 @@ y en cada push a `main`, en Ubuntu con Node 24 y Python 3.13:
 |---|---|---|
 | Frontend | `npm ci` → `npm test` → `npm run build` → `npm audit --omit=dev --audit-level=critical` | Sí |
 | Frontend | `npm audit` completo (informe) | No |
-| Backend | `pip install -r backend/requirements-dev.txt` → `pytest` → `pip-audit` | Sí |
+| Backend | `pip install -r backend/requirements-dev.txt` → esquema de PostgreSQL al día → contrato OpenAPI al día → `pytest` → `pip-audit` | Sí |
+| Backend sobre PostgreSQL | `pytest` con `MANAGER_STOCK_TEST_POSTGRES` contra PostgreSQL 17 | Sí |
 
 Las pruebas de navegador (`*_browser.py`) y las de Firebase no corren en el CI
 (ver `docs/pendientes.md`).
