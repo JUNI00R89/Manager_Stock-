@@ -9,6 +9,12 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 ## [Unreleased]
 
 ### Added
+- Cierre (etapa 12, parte 1): lanzadores de Windows (`INICIAR_MANAGER_STOCK`,
+  `INICIAR_MANAGER_STOCK_LAN`, `PREPARAR_BACKEND`, `CREAR_SUPERADMIN`,
+  `CREAR_DATOS_DE_PRUEBA`) y sus versiones `.sh` para Linux y macOS; contrato
+  `docs/api/openapi.json` generado desde el código con
+  `scripts/export_openapi.py`, comprobado en la CI; README completo; ADR-006
+  (web principal y Android) y ADR-007 (sin plan gratis, con un mes de prueba).
 - Sincronización 4 con el prototipo: la app web abre y muestra los últimos
   datos guardados aunque no haya internet; las operaciones de cada negocio
   (entradas, salidas, ajustes, compras, pedidos, citas, hotel, etc.) quedan en

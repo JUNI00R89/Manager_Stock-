@@ -36,7 +36,7 @@ El orden se ajustó después de analizar las dependencias del prototipo:
 | 9 | `feat/hotel` | Habitaciones, reservas, cargos, abonos, devoluciones, limpieza, ingresos + pruebas | Miguel | Frank | 6, 8 | Cerrada (PR #19) |
 | 10 | `feat/servicios-citas` | Servicios, profesionales y citas + pruebas | Miguel | Fabián | 6 | Cerrada (PR #20) |
 | 11 | `feat/plataforma` | Administración global (SUPERADMIN), soporte de plataforma, prueba de integración completa, datos de demostración | Fabián | Frank | 2–10 | Cerrada (PR #22, #23 y #24) |
-| 12 | `docs/cierre` | `openapi.json` + script, README completo, ADR pendientes, 1.0.0 en CHANGELOG, matriz de evidencias completa, lanzadores de Windows | Frank | Miguel | 11 | Pendiente |
+| 12 | `docs/cierre` | `openapi.json` + script, README completo, ADR pendientes, 1.0.0 en CHANGELOG, matriz de evidencias completa, lanzadores de Windows | Frank | Miguel | 11 | Parte 1 en curso (`docs/cierre`); la 1.0.0 va al final |
 
 **Etapa 7 (23/11/2026):** rama `feat/inventario-bodega` subida, sobre
 `feat/ventas-caja`; su PR se abre cuando se mezcle la etapa 6. Incluye la
@@ -55,7 +55,7 @@ Se reparten en las etapas que ya existen:
 | Revisión y aprobación de conteos físicos; edición de proveedores | 7 (inventario y bodega) |
 | Pantalla «Hoy» del hotel; edición de habitaciones | 9 (hotel) |
 | Agenda de profesionales, cobro de citas y edición de servicios y profesionales | 10 (servicios y citas) |
-| Scripts `.sh` para Linux | 12 (cierre) |
+| Scripts `.sh` para Linux | 12 (cierre): entregados en la parte 1 |
 
 ## Decisiones abiertas
 
@@ -129,6 +129,20 @@ commit. Todos son de Frank.
 | Elegir plan desde el inicio | Se conservan las tarjetas de planes del oficial; la prueba se reescribe para «sin plan gratis» y la pasarela propia |
 | Pantallas y operaciones sin conexión | Migración renumerada a **017**; esquema de PostgreSQL regenerado; la prueba activa un plan (PEN-37, PEN-41) |
 | Empleados por negocio, alertas, compras y reportes | Imports combinados con planes y Mercado Pago |
+
+## Etapa 12: cierre en dos partes (06/12/2026)
+
+La etapa 12 se divide para que la historia quede en orden: lo que en el
+prototipo es anterior a sus PR #49 y #50 entra primero.
+
+| Parte | Rama | Contenido | Estado |
+|---|---|---|---|
+| 1 | `docs/cierre` | Lanzadores de Windows y `.sh`, `openapi.json` y su script, README completo, ADR-006 y ADR-007, limpieza de pendientes | En curso |
+| — | Sincronización 5 | PR #49 (tutorial) y #50 (lector de códigos en toda la app) del prototipo; la app Android y el lector Bluetooth según ADR-006 | Pendiente |
+| 2 | Por definir | Regenerar `openapi.json`, mediciones de RNF, matriz de evidencias completa, 1.0.0 en el CHANGELOG y etiqueta `v1.0.0` | Pendiente |
+
+El prototipo no tiene `openapi.json`: el script `scripts/export_openapi.py` se
+escribió en el oficial, como pedía el plan.
 
 ## Sprints y requisitos
 
