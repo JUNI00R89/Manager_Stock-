@@ -198,17 +198,6 @@ autor (ver `CONTRIBUTING.md`).
 | Limitaciones | PEN-37 a PEN-40. |
 | Responsabilidad | Frank Junior Benítez Mosquera |
 
-### Sincronización 4 — `chore/sincronizar-prototipo-4`
-
-| Campo | Contenido |
-|---|---|
-| Uso realizado | Revisión de los PR #41 a #48 del prototipo; aplicación commit por commit conservando autor y fecha; resolución de conflictos en `vite.config.ts`, `package.json` y el lockfile (editado a mano y validado con `npm ci`), `LandingPage.tsx`, `Subscription.tsx` y su prueba, `dataService.ts`, `Layout.tsx`, `middleware.py` y `Products.tsx`; renumeración de la migración de operaciones reenviadas a 017 y regeneración del esquema de PostgreSQL; adaptación de pruebas a «sin plan gratis»; verificación de la app compilada con el servidor encendido y apagado; documentación. |
-| Autoría | Frank Junior Benítez Mosquera. |
-| Partes afectadas | Backend: `core/middleware.py`, `main.py`, routers de empleados, alertas, compras y reportes, migración 017, `database/postgres/schema.sql` y pruebas. Frontend: `vite.config.ts`, servicio de la app sin conexión (`sw.js`), cola de operaciones, lecturas guardadas, instalar la app, elegir plan, menú móvil y Mi cuenta. Dependencias y documentación. |
-| Validación humana | |
-| Limitaciones | PEN-09 (vulnerabilidades de desarrollo), PEN-37 y PEN-41. |
-| Responsabilidad | Frank Junior Benítez Mosquera |
-
 ### Pasarela completa — `feat/pasarela-completa`
 
 | Campo | Contenido |
@@ -218,4 +207,15 @@ autor (ver `CONTRIBUTING.md`).
 | Partes afectadas | `services/{subscriptions,subscription_billing,billing_emails,mercadopago}.py`, `routers/subscriptions.py`, `core/{plans,middleware,config}.py`, `main.py`, migración 018; pantallas de suscripción, pago y plataforma. |
 | Validación humana | |
 | Limitaciones | PEN-44. |
+| Responsabilidad | Frank Junior Benítez Mosquera |
+
+### Sincronización 4 — `chore/sincronizar-prototipo-4`
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Revisión de los PR #41 a #48 del prototipo; aplicación commit por commit conservando autor y fecha; resolución de conflictos en `vite.config.ts`, `package.json` y el lockfile (editado a mano y validado con `npm ci`), `LandingPage.tsx`, `Subscription.tsx` y su prueba, `dataService.ts`, `Layout.tsx`, `middleware.py` y `Products.tsx`; renumeración de la migración de operaciones reenviadas a 017 y regeneración del esquema de PostgreSQL; adaptación de pruebas a «sin plan gratis»; verificación de la app compilada con el servidor encendido y apagado; documentación. |
+| Autoría | Frank Junior Benítez Mosquera. |
+| Partes afectadas | Backend: `core/middleware.py`, `main.py`, routers de empleados, alertas, compras y reportes, migración 017, `database/postgres/schema.sql` y pruebas. Frontend: `vite.config.ts`, servicio de la app sin conexión (`sw.js`), cola de operaciones, lecturas guardadas, instalar la app, elegir plan, menú móvil y Mi cuenta. Dependencias y documentación. |
+| Validación humana | |
+| Limitaciones | PEN-09 (vulnerabilidades de desarrollo), PEN-37 y PEN-41. |
 | Responsabilidad | Frank Junior Benítez Mosquera |
