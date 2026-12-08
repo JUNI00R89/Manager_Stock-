@@ -239,5 +239,16 @@ autor (ver `CONTRIBUTING.md`).
 | Autoría | Frank Junior Benítez Mosquera. |
 | Partes afectadas | Backend: `routers/count_reviews.py` y `tests/test_operations.py`. Frontend: lector (`scanCode`, `useScannerKeys`, `ScanField`, `ScanStatus`), etiquetas (`barcodeLabel`, `printLabels`, `LabelsDialog`), caja, restaurante, bodega, hotel, servicios, nueva venta, devoluciones, productos, tutorial, Mi cuenta y Configuración. `lector-bluetooth/` (sin mezclar). Documentación. |
 | Validación humana | |
-| Limitaciones | PEN-29 y PEN-44. |
+| Limitaciones | PEN-29 y PEN-45. |
+| Responsabilidad | Frank Junior Benítez Mosquera |
+
+### Etapa 12, parte 2 — `docs/cierre-1.0.0` (versión 1.0.0)
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Mezcla de `main` en las ramas pendientes; mediciones de RNF con Claude en el navegador integrado y en Edge con Playwright (tiempos de las vistas, lector simulado, anchos de 320 px y 4K, revisión básica de accesibilidad); `aria-label` en tres campos; actualización de la matriz de evidencias (números de PR, estados, EV-054 repetido), del backlog, del plan de etapas, del sprint R5, de pendientes (PEN-44 repetido, PEN-22 ya resuelto) y de las atribuciones; CHANGELOG 1.0.0 con las secciones repetidas unidas; versión 1.0.0 en `package.json`. |
+| Autoría | Frank Junior Benítez Mosquera. |
+| Partes afectadas | `src/app/pages/{POS,Products}.tsx`, `package.json`, `package-lock.json` (solo la versión), `CHANGELOG.md`, `ATTRIBUTIONS.md`, `docs/testing/mediciones-rnf-1.0.0.md` y documentación. |
+| Validación humana | |
+| Limitaciones | PEN-17 y PEN-46. |
 | Responsabilidad | Frank Junior Benítez Mosquera |

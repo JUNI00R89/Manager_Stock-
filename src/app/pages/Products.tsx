@@ -280,6 +280,7 @@ export function Products() {
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 className="h-11 rounded-xl pl-9"
+                aria-label="Buscar producto"
                 placeholder="Buscar producto, SKU, categoría o escanear código…"
                 value={searchTerm}
                 onChange={e => setSearchTerm(e.target.value)}

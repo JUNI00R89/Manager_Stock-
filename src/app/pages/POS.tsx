@@ -771,6 +771,7 @@ export function POS() {
               <Barcode className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
               <Input
                 id="pos-search"
+                aria-label="Buscar producto o escanear código"
                 placeholder="Buscar producto, SKU o escanear código..."
                 value={searchTerm}
                 onChange={e => setSearchTerm(e.target.value)}
@@ -933,6 +934,7 @@ export function POS() {
             <div className="relative mb-3">
               <Users className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" size={14} />
               <Input
+                aria-label="Nombre del cliente (opcional)"
                 placeholder="Nombre libre (opcional)"
                 disabled={!!customer}
                 value={customerName}

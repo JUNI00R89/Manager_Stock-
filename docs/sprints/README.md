@@ -27,4 +27,4 @@ numeran **R1, R2, …** (R = repositorio oficial).
 | [R2 — Catálogo y ventas](R2-catalogo-y-ventas.md) | 19 nov 2026 – en curso | 5, 6 | EP-03, EP-04, EP-05, EP-06, EP-08 | En curso |
 | [R3 — Inventario y restaurante](R3-inventario-y-restaurante.md) | Por definir | 7, 8 | EP-06, EP-07, EP-09, EP-11 | Planeado |
 | [R4 — Hotel y servicios](R4-hotel-y-servicios.md) | Por definir | 9, 10 | EP-10, EP-12 | Planeado |
-| [R5 — Plataforma y cierre](R5-plataforma-y-cierre.md) | Por definir | 11, 12 | EP-01 | Planeado |
+| [R5 — Plataforma y cierre](R5-plataforma-y-cierre.md) | 30/11/2026 a 08/12/2026 | 11, 12 | EP-01 | Cerrado (1.0.0) |
