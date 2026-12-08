@@ -49,7 +49,7 @@ NO_PLAN = {"id": NO_PLAN_ID, "name": "Sin plan", "priceCOP": 0, "maxUsers": 1, "
 SUBSCRIPTION_PLANS = {
     "entrepreneur": {"id": "entrepreneur", "name": "Emprendedor", "priceCOP": 39900, "maxUsers": 3, "maxProducts": 1000,
                      "trialDays": 30, "features": list(CORE_FEATURES), "selectable": True},
-    "business": {"id": "business", "name": "Negocio", "priceCOP": 79900, "maxUsers": 10, "maxProducts": 5000,
+    "business": {"id": "business", "name": "Negocio", "priceCOP": 2000, "maxUsers": 10, "maxProducts": 5000,
                  "trialDays": 0, "features": list(BUSINESS_FEATURES), "selectable": True},
     "enterprise": {"id": "enterprise", "name": "Empresarial", "priceCOP": 149900, "maxUsers": 25, "maxProducts": 20000,
                    "trialDays": 0, "features": list(ENTERPRISE_FEATURES), "selectable": True},

@@ -33,7 +33,7 @@ export const PLAN_CATALOG: SubscriptionPlanRecord[] = [
   {
     id: 'business',
     name: 'Negocio',
-    priceCOP: 79900,
+    priceCOP: 2000,
     maxUsers: 10,
     maxProducts: 5000,
     trialDays: 0,
