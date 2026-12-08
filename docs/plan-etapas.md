@@ -137,12 +137,35 @@ prototipo es anterior a sus PR #49 y #50 entra primero.
 
 | Parte | Rama | Contenido | Estado |
 |---|---|---|---|
-| 1 | `docs/cierre` | Lanzadores de Windows y `.sh`, `openapi.json` y su script, README completo, ADR-006 y ADR-007, limpieza de pendientes | En curso |
-| — | Sincronización 5 | PR #49 (tutorial) y #50 (lector de códigos en toda la app) del prototipo; la app Android y el lector Bluetooth según ADR-006 | Pendiente |
+| 1 | `docs/cierre` | Lanzadores de Windows y `.sh`, `openapi.json` y su script, README completo, ADR-006 y ADR-007, limpieza de pendientes | Mezclada (PR #28) |
+| — | Sincronización 5 | PR #49 (tutorial) y #50 (lector de códigos en toda la app) del prototipo; la app Android y el lector Bluetooth según ADR-006 | Mezclada (PR #29 a #31), salvo el lector Bluetooth (PEN-44) y `android/` (PEN-29) |
 | 2 | Por definir | Regenerar `openapi.json`, mediciones de RNF, matriz de evidencias completa, 1.0.0 en el CHANGELOG y etiqueta `v1.0.0` | Pendiente |
 
 El prototipo no tiene `openapi.json`: el script `scripts/export_openapi.py` se
 escribió en el oficial, como pedía el plan.
+
+## Sincronización 5 con el prototipo (07/12/2026)
+
+Trae los PR #49 y #50 del prototipo, commit por commit, en seis ramas
+pequeñas sobre `main` en lugar de una sola. Todos los commits son de Frank.
+
+| Rama | Contenido | PR del oficial |
+|---|---|---|
+| `fix/tutorial-e-instalar` | Globo del tutorial dentro de la pantalla, repetir desde el inicio, instalar en Configuración | #31 |
+| `feat/lector-en-ventas` | Aviso de cada lectura en la caja y el restaurante | #29 |
+| `feat/etiquetas-de-codigo` | Imprimir etiquetas; tolerancia al Bluetooth y EAN-13 leído como UPC-A | #29 |
+| `feat/lector-en-bodega` | Escaneo en entradas, salidas, conteos, ajustes, traslados y recepción de órdenes | #29 |
+| `feat/lector-en-negocios` | Escaneo en hotel, servicios, nueva venta, devoluciones y productos | #30 |
+| `feat/lector-bluetooth-android` | App Android que actúa como lector Bluetooth (`lector-bluetooth/`) | Sin mezclar (PEN-44) |
+
+El PR #29 se abrió desde `feat/lector-en-bodega`, que contenía las dos ramas
+anteriores, así que trajo las tres juntas.
+
+| Cambio | Ajuste en el oficial |
+|---|---|
+| Botón «Etiquetas» en Productos | Conflicto en `Products.tsx`: se conserva la importación bloqueada por plan del oficial y el botón del prototipo va antes de ella, en las dos vistas |
+| Escaneo en conteos con revisión | `count_reviews.py` devuelve `barcode`; `test_operations.py` lo comprueba |
+| Especificación de diseño del lector | No se porta (`docs/superpowers/` queda fuera del oficial) |
 
 ## Sprints y requisitos
 

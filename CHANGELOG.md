@@ -9,6 +9,12 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 ## [Unreleased]
 
 ### Added
+- Sincronización 5 con el prototipo: lector de códigos en toda la app (caja,
+  restaurante, bodega, hotel, servicios, nueva venta, devoluciones y
+  productos); cada lectura dice si se añadió, no existe o falta stock; tolera
+  el retraso de los lectores Bluetooth y acepta el EAN-13 leído como UPC-A;
+  impresión de etiquetas con el código guardado de cada producto (EAN-13 o
+  Code 128).
 - Cierre (etapa 12, parte 1): lanzadores de Windows (`INICIAR_MANAGER_STOCK`,
   `INICIAR_MANAGER_STOCK_LAN`, `PREPARAR_BACKEND`, `CREAR_SUPERADMIN`,
   `CREAR_DATOS_DE_PRUEBA`) y sus versiones `.sh` para Linux y macOS; contrato
@@ -82,6 +88,9 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 - TypeScript estricto (`strict` y `noUnusedLocals`).
 
 ### Fixed
+- El globo del tutorial de bienvenida ya no se sale de la pantalla y
+  «Repetir tutorial» lo empieza desde el inicio; instalar la app pasa a
+  Configuración.
 - Los 401/403 llegan al navegador con cabeceras CORS (antes se veían como
   «Failed to fetch»).
 - El resumen de bodega ya no responde error 500.
