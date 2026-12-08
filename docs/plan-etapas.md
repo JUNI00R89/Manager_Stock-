@@ -32,11 +32,11 @@ El orden se ajustó después de analizar las dependencias del prototipo:
 | 5 | `feat/catalogo` | Productos, categorías, imágenes, importar Excel, SKU automático + pruebas | Frank | Miguel | 4 | Cerrada (PR #9) |
 | 6 | `feat/ventas-caja` | Ventas, POS, caja, checkout, dashboard, reportes y alertas + pruebas | Fabián | Miguel | 5 | Cerrada (PR #12) |
 | 7 | `feat/inventario-bodega` | Inventario, bodega, movimientos, proveedores, órdenes de compra, conteos y traslados + pruebas | Frank | Fabián | 5 | Cerrada (PR #13) |
-| 8 | `feat/restaurante` | Pedidos, mesas, recetas, cocina, mesero; Firebase solo para pedidos (reglas, funciones y emuladores) + pruebas | Miguel | Fabián | 6 | En curso (Firebase aplazado, PEN-32) |
+| 8 | `feat/restaurante` | Pedidos, mesas, recetas, cocina, mesero; Firebase solo para pedidos (reglas, funciones y emuladores) + pruebas | Miguel | Fabián | 6 | Cerrada (PR #17 y #18; Firebase aplazado, PEN-32) |
 | 9 | `feat/hotel` | Habitaciones, reservas, cargos, abonos, devoluciones, limpieza, ingresos + pruebas | Miguel | Frank | 6, 8 | Cerrada (PR #19) |
 | 10 | `feat/servicios-citas` | Servicios, profesionales y citas + pruebas | Miguel | Fabián | 6 | Cerrada (PR #20) |
 | 11 | `feat/plataforma` | Administración global (SUPERADMIN), soporte de plataforma, prueba de integración completa, datos de demostración | Fabián | Frank | 2–10 | Cerrada (PR #22, #23 y #24) |
-| 12 | `docs/cierre` | `openapi.json` + script, README completo, ADR pendientes, 1.0.0 en CHANGELOG, matriz de evidencias completa, lanzadores de Windows | Frank | Miguel | 11 | Parte 1 en curso (`docs/cierre`); la 1.0.0 va al final |
+| 12 | `docs/cierre` | `openapi.json` + script, README completo, ADR pendientes, 1.0.0 en CHANGELOG, matriz de evidencias completa, lanzadores de Windows | Frank | Miguel | 11 | Cerrada en dos partes: PR #28 y `docs/cierre-1.0.0` (versión 1.0.0) |
 
 **Etapa 7 (23/11/2026):** rama `feat/inventario-bodega` subida, sobre
 `feat/ventas-caja`; su PR se abre cuando se mezcle la etapa 6. Incluye la
@@ -79,7 +79,7 @@ análisis del prototipo, bases de datos, builds y dependencias instaladas.
 | PR / rama | Contenido | Abre | Revisa |
 |---|---|---|---|
 | `docs/sprints` | Backlog con trazabilidad, sprints R1–R5 y roles de PR | Frank | Fabián |
-| `feat/solicitud-plantilla-a-medida` | Solicitud de plantillas a medida (propuesta de Fabián) | Fabián | Frank (decisión de producto) |
+| `feat/solicitud-plantilla-a-medida` (PR #10) | Solicitud de plantillas a medida (propuesta de Fabián); queda para la versión 1.1 | Fabián | Frank (decisión de producto) |
 
 En la etapa 6 cada parte la aprueba alguien que no la escribió: Miguel revisa
 el backend, los clientes y la facturación de Fabián, y Frank aprueba el punto
@@ -138,11 +138,16 @@ prototipo es anterior a sus PR #49 y #50 entra primero.
 | Parte | Rama | Contenido | Estado |
 |---|---|---|---|
 | 1 | `docs/cierre` | Lanzadores de Windows y `.sh`, `openapi.json` y su script, README completo, ADR-006 y ADR-007, limpieza de pendientes | Mezclada (PR #28) |
-| — | Sincronización 5 | PR #49 (tutorial) y #50 (lector de códigos en toda la app) del prototipo; la app Android y el lector Bluetooth según ADR-006 | Mezclada (PR #29 a #31), salvo el lector Bluetooth (PEN-44) y `android/` (PEN-29) |
-| 2 | Por definir | Regenerar `openapi.json`, mediciones de RNF, matriz de evidencias completa, 1.0.0 en el CHANGELOG y etiqueta `v1.0.0` | Pendiente |
+| — | Sincronización 5 | PR #49 (tutorial) y #50 (lector de códigos en toda la app) del prototipo; la app Android y el lector Bluetooth según ADR-006 | Mezclada (PR #29 a #31); el lector Bluetooth entra con la parte 2 y `android/` queda fuera (PEN-29) |
+| 2 | `docs/cierre-1.0.0` | `openapi.json` comprobado, mediciones de RNF (`docs/testing/mediciones-rnf-1.0.0.md`), matriz de evidencias completa, 1.0.0 en el CHANGELOG y en `package.json`; incluye `docs/sincronizar-prototipo-5` y `feat/lector-bluetooth-android`. La etiqueta `v1.0.0` se pone en `main` después de mezclar | Lista para PR (08/12/2026) |
 
 El prototipo no tiene `openapi.json`: el script `scripts/export_openapi.py` se
 escribió en el oficial, como pedía el plan.
+
+**Versión 1.0.0 (08/12/2026).** Entran la Sincronización 5 y el lector
+Bluetooth; la plantilla a medida de Fabián (PR #10) queda para la 1.1. Orden
+de mezcla: `docs/sincronizar-prototipo-5`, `feat/lector-bluetooth-android` y
+`docs/cierre-1.0.0`; después se crea la etiqueta `v1.0.0` sobre `main`.
 
 ## Sincronización 5 con el prototipo (07/12/2026)
 
@@ -156,7 +161,7 @@ pequeñas sobre `main` en lugar de una sola. Todos los commits son de Frank.
 | `feat/etiquetas-de-codigo` | Imprimir etiquetas; tolerancia al Bluetooth y EAN-13 leído como UPC-A | #29 |
 | `feat/lector-en-bodega` | Escaneo en entradas, salidas, conteos, ajustes, traslados y recepción de órdenes | #29 |
 | `feat/lector-en-negocios` | Escaneo en hotel, servicios, nueva venta, devoluciones y productos | #30 |
-| `feat/lector-bluetooth-android` | App Android que actúa como lector Bluetooth (`lector-bluetooth/`) | Sin mezclar (PEN-44) |
+| `feat/lector-bluetooth-android` | App Android que actúa como lector Bluetooth (`lector-bluetooth/`) | Entra con la etapa 12, parte 2 (PEN-45) |
 
 El PR #29 se abrió desde `feat/lector-en-bodega`, que contenía las dos ramas
 anteriores, así que trajo las tres juntas.

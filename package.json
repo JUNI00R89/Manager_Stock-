@@ -1,7 +1,7 @@
 {
   "name": "manager-stock",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Manager Stock - inventario, ventas y operación para negocios",
   "author": "Manager Stock",
   "type": "module",

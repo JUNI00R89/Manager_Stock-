@@ -8,7 +8,19 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-08
+
+Primera versión del repositorio oficial: el prototipo portado por etapas (0 a
+12) con sus pruebas y evidencias. Lo que no se portó queda en
+`docs/pendientes.md` (Firebase, PEN-32; Android con Capacitor, PEN-29).
+
 ### Added
+- App Android del lector Bluetooth (`lector-bluetooth/`): convierte el
+  teléfono en un lector que escribe el código y pulsa Enter en el computador,
+  sin internet; reconoce el código en el teléfono con ZXing core 3.5.3.
+- Mediciones de los requisitos no funcionales de la 1.0.0
+  (`docs/testing/mediciones-rnf-1.0.0.md`): tiempos de las vistas, lector,
+  anchos de 320 px a 4K, Edge y accesibilidad básica.
 - Sincronización 5 con el prototipo: lector de códigos en toda la app (caja,
   restaurante, bodega, hotel, servicios, nueva venta, devoluciones y
   productos); cada lectura dice si se añadió, no existe o falta stock; tolera
@@ -64,7 +76,6 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 - Funciones por plan validadas en la API (402): roles personalizados,
   importación Excel y compras desde Negocio; traslados, conteos y auditoría en
   Empresarial. La interfaz muestra candados y explica qué plan las incluye.
-
 - Pasarela de pago propia con Checkout Bricks de Mercado Pago: suscripción con
   tarjeta (renovación automática y mes gratis) y pago mensual con PSE (incluye
   Nequi como banco), Efecty o tarjeta, con el diseño y la URL de la app.
@@ -73,7 +84,6 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
   `docs/operations/despliegue.md` (Railway recomendado).
 - Prueba gratis en Render (`render.yaml`) con guía paso a paso y pagos de prueba
   (`docs/operations/prueba-gratis.md`); SUPERADMIN inicial desde variables de entorno.
-
 - Sincronización 2 con el prototipo: fiado (ventas a crédito por cliente con
   cupo y abonos en caja), adicionales por producto, menú lateral
   personalizable por usuario, página «Mi cuenta» (cambiar contraseña y cerrar
@@ -81,38 +91,11 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
   para crear el producto escaneado, estilo editorial y modo claro renovado,
   copias de seguridad con fotos y restauración ensayada, SUPERADMIN desde
   variables de entorno y migraciones 009 a 012 del prototipo.
-
 - Restaurante (etapa 8): mesas, toma de pedidos del mesero con
   adicionales, tablero de cocina, lista de pedidos con cobro al entregar
   (efectivo, tarjeta, transferencia o pago digital), carta, recetas con
   costeo del plato y ajustes del restaurante. Firebase queda aplazado
   (PEN-32).
-
-### Changed
-- `commerce`, `returns` y `count_reviews` pasan a `backend/routers/` con
-  imports directos (cierra PEN-23 y PEN-24).
-- TypeScript estricto (`strict` y `noUnusedLocals`).
-
-### Fixed
-- El globo del tutorial de bienvenida ya no se sale de la pantalla y
-  «Repetir tutorial» lo empieza desde el inicio; instalar la app pasa a
-  Configuración.
-- Los 401/403 llegan al navegador con cabeceras CORS (antes se veían como
-  «Failed to fetch»).
-- El resumen de bodega ya no responde error 500.
-
-### Security
-- `@grpc/grpc-js` 1.14.7 (vía Firebase) y `websocket-driver` 0.8.3: `npm audit`
-  queda sin vulnerabilidades de producción (PEN-09 parcial).
-- react-router 7.18.7 corrige sus vulnerabilidades altas (PEN-09 parcial).
-
-### Removed
-- Modo escritorio sin conexión (`desktop.ts` y sus pruebas): la app trabaja
-  siempre contra el servidor (cierra PEN-16).
-- Plan Gratis. Un negocio sin plan vigente queda en solo lectura; el plan
-  Emprendedor incluye 1 mes de prueba gratis (una vez por negocio y por pagador).
-
-### Added
 - Repositorio oficial con `.gitignore`, README inicial y `.gitattributes`.
 - Configuración base: dependencias de npm y Python, `package-lock.json`,
   Vite, TypeScript, PostCSS, Vitest, pytest y `.env.example` comentado.
@@ -176,16 +159,10 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
   renovación mensual y cancelación por el SUPERADMIN (30 días por cobro y
   referencias de pago únicas).
 
-### Fixed
-- El Resumen de bodega ya no falla con error 500 al cargar los movimientos
-  recientes.
-- Crear empleados cuenta el límite del plan en la misma transacción.
-- Referencias de pago repetidas con otro formato («mp 0202») se rechazan, y
-  renovar con una solicitud pendiente ya no la borra.
-- Las migraciones que reconstruyen tablas funcionan con SQLite 3.26 o superior.
-- Las citas cobradas se conservan al cambiar el tipo de negocio.
-
 ### Changed
+- `commerce`, `returns` y `count_reviews` pasan a `backend/routers/` con
+  imports directos (cierra PEN-23 y PEN-24).
+- TypeScript estricto (`strict` y `noUnusedLocals`).
 - Fabián y Miguel son colaboradores del repositorio: cada PR lo aprueba el
   revisor del plan y la autoría de cada commit refleja quién lo escribió.
 - `CODEOWNERS` asigna a Miguel Ángel Castilla Bedoya (`@Macabe-ai`) las
@@ -200,7 +177,27 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
   manifiesto SHA-256.
 - El CI exige que pasen las pruebas de backend y de frontend y que compile el build.
 
+### Fixed
+- Los buscadores del POS y de Productos y el nombre libre del cliente tienen
+  nombre accesible para lectores de pantalla.
+- El globo del tutorial de bienvenida ya no se sale de la pantalla y
+  «Repetir tutorial» lo empieza desde el inicio; instalar la app pasa a
+  Configuración.
+- Los 401/403 llegan al navegador con cabeceras CORS (antes se veían como
+  «Failed to fetch»).
+- El resumen de bodega ya no responde error 500.
+- El Resumen de bodega ya no falla con error 500 al cargar los movimientos
+  recientes.
+- Crear empleados cuenta el límite del plan en la misma transacción.
+- Referencias de pago repetidas con otro formato («mp 0202») se rechazan, y
+  renovar con una solicitud pendiente ya no la borra.
+- Las migraciones que reconstruyen tablas funcionan con SQLite 3.26 o superior.
+- Las citas cobradas se conservan al cambiar el tipo de negocio.
+
 ### Security
+- `@grpc/grpc-js` 1.14.7 (vía Firebase) y `websocket-driver` 0.8.3: `npm audit`
+  queda sin vulnerabilidades de producción (PEN-09 parcial).
+- react-router 7.18.7 corrige sus vulnerabilidades altas (PEN-09 parcial).
 - La clave idempotente de una venta queda ligada a su contenido y a su
   usuario (hallazgo P1 #3), y no se anulan ventas de turnos cerrados (P2 #4).
 - Cambiar la existencia al editar un producto exige `inventory.adjust`
@@ -220,5 +217,9 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
   vulnerabilidades heredadas del prototipo quedan registradas (PEN-09).
 
 ### Removed
+- Modo escritorio sin conexión (`desktop.ts` y sus pruebas): la app trabaja
+  siempre contra el servidor (cierra PEN-16).
+- Plan Gratis. Un negocio sin plan vigente queda en solo lectura; el plan
+  Emprendedor incluye 1 mes de prueba gratis (una vez por negocio y por pagador).
 - Del prototipo no pasan la app de escritorio (Electron) ni el resolvedor de
   assets de Figma Make, que no se usaba.

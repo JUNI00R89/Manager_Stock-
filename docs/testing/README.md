@@ -198,3 +198,8 @@ $env:MANAGER_STOCK_TEST_POSTGRES = "postgresql://usuario:clave@localhost:5432"
 ```
 
 Tras agregar una migración: `python scripts/generate_postgres_schema.py`.
+
+## Mediciones de la versión 1.0.0
+
+Tiempos de las vistas, lector, anchos de 320 px a 4K, navegadores y
+accesibilidad básica: [`mediciones-rnf-1.0.0.md`](mediciones-rnf-1.0.0.md).
