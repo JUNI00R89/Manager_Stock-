@@ -17,12 +17,17 @@ import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { useAuth } from '../context/AuthContext';
+import { PsePayerDialog } from '../components/PsePayerDialog';
 import { refreshPlanFeatures } from '../components/PlanGate';
 import {
   ApiError,
+  changeSubscriptionCard,
+  getBusinessSubscription,
   getCheckoutConfig,
   payOneMonth,
+  refreshSubscription,
   subscribeWithCard,
+  type BusinessSubscriptionRecord,
   type CheckoutConfigRecord,
   type PaidPlanId,
 } from '../services/dataService';
@@ -31,6 +36,7 @@ import { toastError } from '../utils/notifications';
 import { formatMoney as money } from '../utils/restaurantFormat';
 
 type Mode = 'card' | 'other';
+type PsePayer = Parameters<Parameters<typeof PsePayerDialog>[0]['onSubmit']>[0];
 const PAID: PaidPlanId[] = ['entrepreneur', 'business', 'enterprise'];
 let initializedKey: string | null = null;
 
@@ -41,22 +47,32 @@ function brandColor(): string {
   return /^#[0-9a-f]{3,8}$/i.test(value) ? value : '#f97316';
 }
 
+function formatDay(value: string) {
+  return new Date(value).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
 export function SubscriptionCheckout() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
   const planId = (PAID.includes(params.get('plan') as PaidPlanId) ? params.get('plan') : 'entrepreneur') as PaidPlanId;
+  // ?cambiar=tarjeta: solo cambia la tarjeta de los próximos cobros.
+  const changingCard = params.get('cambiar') === 'tarjeta';
+  const [current, setCurrent] = useState<BusinessSubscriptionRecord | null>(null);
   const [config, setConfig] = useState<CheckoutConfigRecord | null>(null);
   const [mode, setMode] = useState<Mode>('card');
   const [useTrial, setUseTrial] = useState(true);
   const [brickKey, setBrickKey] = useState(0);
   const [sdkReady, setSdkReady] = useState(false);
+  // Mientras se piden los datos de PSE, el pago espera esta respuesta (null = canceló).
+  const [askPse, setAskPse] = useState<((payer: PsePayer | null) => void) | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [brickState, setBrickState] = useState<'loading' | 'ready' | 'error'>('loading');
 
   useEffect(() => {
-    getCheckoutConfig()
-      .then(result => {
+    Promise.all([getCheckoutConfig(), getBusinessSubscription()])
+      .then(([result, subscription]) => {
+        setCurrent(subscription);
         setConfig(result);
         setUseTrial(result.trialAvailable);
         if (result.enabled && result.publicKey && initializedKey !== result.publicKey) {
@@ -69,7 +85,10 @@ export function SubscriptionCheckout() {
   }, []);
 
   const plan = config?.plans.find(item => item.id === planId);
-  const trial = Boolean(plan?.trialDays && useTrial && mode === 'card');
+  const trial = Boolean(plan?.trialDays && useTrial && mode === 'card' && !changingCard);
+  const samePlan = Boolean(current?.inForce && current.plan.id === planId);
+  // Ya pagó este mes: la tarjeta empieza a cobrar cuando termine.
+  const firstCharge = samePlan && !current?.inGrace && current?.expiresAt ? formatDay(current.expiresAt) : null;
   const amount = plan?.priceCOP ?? 0;
   const customization = useMemo(
     () => ({ visual: { style: { theme: 'default' as const, customVariables: { baseColor: brandColor() } } } }),
@@ -82,8 +101,25 @@ export function SubscriptionCheckout() {
     toast.success(message);
   };
 
+  // El primer cobro se aprueba en segundos: se consulta hasta verlo, sin depender del aviso de Mercado Pago.
+  const waitForFirstCharge = async () => {
+    for (const delay of [3000, 5000, 10000, 20000]) {
+      await new Promise(resolve => window.setTimeout(resolve, delay));
+      const updated = await refreshSubscription().catch(() => null);
+      if (updated?.inForce && updated.plan.id === planId) {
+        finish(`Pago confirmado. Plan ${updated.plan.name} activo con renovación automática.`);
+        return;
+      }
+    }
+  };
+
   const onCard = async (formData: { token: string; payer?: { email?: string } }) => {
     try {
+      if (changingCard) {
+        await changeSubscriptionCard(formData.token);
+        finish('Tarjeta cambiada. La usaremos en los próximos cobros.');
+        return;
+      }
       const result = await subscribeWithCard({
         planId,
         cardTokenId: formData.token,
@@ -95,8 +131,11 @@ export function SubscriptionCheckout() {
           ? `¡Listo! Empezó tu mes gratis del plan ${result.plan.name}. El primer cobro será en 30 días.`
           : result.mercadoPagoResult === 'payment_applied'
             ? `Pago confirmado. Plan ${result.plan.name} activo con renovación automática.`
-            : 'Suscripción creada. El plan se activa en cuanto Mercado Pago confirme el primer cobro (normalmente segundos).',
+            : result.mercadoPagoResult === 'renewal_scheduled'
+              ? `Renovación automática activada. El primer cobro será el ${firstCharge ?? 'día del vencimiento'}.`
+              : 'Suscripción creada. El plan se activa en cuanto Mercado Pago confirme el primer cobro (normalmente segundos).',
       );
+      if (result.mercadoPagoResult === 'awaiting_payment') void waitForFirstCharge();
     } catch (error) {
       if (error instanceof ApiError && error.code === 'TRIAL_ALREADY_USED') {
         setUseTrial(false);
@@ -108,16 +147,28 @@ export function SubscriptionCheckout() {
     }
   };
 
-  const onOther = async ({ formData }: { formData: unknown }) => {
-    const form = toOneTimePayment(formData);
+  const onOther = async ({
+    formData,
+    selectedPaymentMethod,
+  }: {
+    formData: unknown;
+    selectedPaymentMethod?: string;
+  }) => {
+    const form = toOneTimePayment(formData, selectedPaymentMethod);
     if (!form) {
       toast.error('Faltan datos del pago. Revisa el formulario.');
       throw new Error('invalid form');
     }
+    if (form.payment_method_id === 'pse') {
+      const payer = await new Promise<PsePayer | null>(resolve => setAskPse(() => resolve));
+      setAskPse(null);
+      if (!payer) throw new Error('cancelled');
+      Object.assign(form.payer, payer);
+    }
     try {
       const result = await payOneMonth(planId, form);
       if (result.mercadoPagoResult === 'payment_applied') {
-        finish(`Pago aprobado. Plan ${result.plan.name} activo por 30 días.`);
+        finish(`Pago aprobado. Plan ${result.plan.name} activo hasta el ${formatDay(result.expiresAt!)}.`);
         return;
       }
       const redirect = safeRedirectUrl(result.redirectUrl);
@@ -146,7 +197,7 @@ export function SubscriptionCheckout() {
         <header>
           <p className="text-xs font-bold uppercase tracking-[.2em] text-[var(--brand-primary)]">Pago seguro</p>
           <h1 className="mt-2 text-3xl font-bold tracking-tight text-foreground">
-            Plan {plan?.name ?? '…'} · {money(amount)} / mes
+            {changingCard ? 'Cambiar tarjeta' : `Plan ${plan?.name ?? '…'} · ${money(amount)} / mes`}
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
             Procesado por Mercado Pago. Los datos de tu tarjeta o banco van directo a Mercado Pago; Manager Stock nunca
@@ -172,8 +223,8 @@ export function SubscriptionCheckout() {
             El pago en línea aún no está activo. Escríbenos desde Soporte y activamos tu plan.
           </Card>
         ) : (
-          <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
-            <div className="space-y-3">
+          <div className={changingCard ? 'mx-auto max-w-xl' : 'grid gap-6 lg:grid-cols-[280px_1fr]'}>
+            <div className={changingCard ? 'hidden' : 'space-y-3'}>
               <button
                 type="button"
                 onClick={() => {
@@ -211,9 +262,19 @@ export function SubscriptionCheckout() {
                 {mode === 'card'
                   ? trial
                     ? 'Hoy no se cobra nada: Mercado Pago valida la tarjeta y el primer cobro es en 30 días.'
-                    : 'Se cobra hoy y luego cada mes automáticamente.'
+                    : firstCharge
+                      ? `Hoy no se cobra nada: el primer cobro es el ${firstCharge}, cuando termina lo que ya pagaste.`
+                      : 'Se cobra hoy y luego cada mes automáticamente.'
                   : 'Este pago no se renueva solo: te avisaremos antes del vencimiento para pagar el siguiente mes.'}
               </p>
+              {current?.inForce && !samePlan && (
+                <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">
+                  El plan {plan?.name} empieza apenas se apruebe el pago.{' '}
+                  {current.onTrial
+                    ? 'El mes gratis termina ahí.'
+                    : `Los días que ya pagaste del plan ${current.plan.name} se suman a tu nuevo mes.`}
+                </p>
+              )}
             </div>
 
             <Card className="rounded-2xl p-4 sm:p-6">
@@ -265,6 +326,7 @@ export function SubscriptionCheckout() {
             </Card>
           </div>
         )}
+        <PsePayerDialog open={askPse !== null} onCancel={() => askPse?.(null)} onSubmit={payer => askPse?.(payer)} />
       </main>
     </Layout>
   );

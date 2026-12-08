@@ -56,6 +56,7 @@ Opción 3, conservando el arranque de ADR-003 para el esquema base:
    | 015 | Solicitudes de plantillas a medida | Oficial (`feat/solicitud-plantilla-a-medida`, de Fabián) |
    | 016 | Sesión «mantener iniciada» y aceptación de términos | Prototipo (013 allí; renumerada en la Sincronización 3) |
    | 017 | Respuestas de operaciones reenviadas (`request_replays`) | Prototipo (014 allí; renumerada en la Sincronización 4) |
+   | 018 | Gracia, cancelación, reembolsos, conciliación y correos de la suscripción | Oficial (`feat/pasarela-completa`) |
 
    Si el prototipo agrega una migración nueva, se acuerda su número antes de
    portarla. Renumerar una migración ya aplicada obliga a recrear esa base,

@@ -13,6 +13,7 @@ describe('toOneTimePayment', () => {
         first_name: 'Ana',
         identification: { type: 'CC', number: '1020304050' },
         address: { zip_code: '110111', city: 'Bogotá', extra: 'x' },
+        phone: { area_code: '57', number: 3001234567 },
         hacker: true,
       },
       callback_url: 'https://evil.example',
@@ -21,19 +22,24 @@ describe('toOneTimePayment', () => {
     expect(JSON.stringify(form)).not.toContain('1600');
     expect(JSON.stringify(form)).not.toContain('evil');
     expect(form?.financial_institution).toBe('1507');
+    expect(form?.payment_type).toBe('bank_transfer');
     expect(form?.payer.address).toEqual({ zip_code: '110111', city: 'Bogotá' });
+    expect(form?.payer.phone).toEqual({ area_code: '57', number: '3001234567' });
     expect(form?.payer).not.toHaveProperty('hacker');
   });
 
-  it('toma token, banco emisor y cuotas de una tarjeta', () => {
-    const form = toOneTimePayment({
-      payment_method_id: 'visa',
-      token: 'abc12345',
-      issuer_id: 205,
-      installments: 1,
-      payer: { email: 'a@b.co', identification: { type: 'CC', number: '123' } },
-    });
-    expect(form).toMatchObject({ token: 'abc12345', issuer_id: '205', installments: 1 });
+  it('toma el token y el tipo de tarjeta', () => {
+    const form = toOneTimePayment(
+      {
+        payment_method_id: 'debvisa',
+        token: 'abc12345',
+        issuer_id: 205,
+        installments: 1,
+        payer: { email: 'a@b.co', identification: { type: 'CC', number: '123' } },
+      },
+      'debit_card',
+    );
+    expect(form).toMatchObject({ token: 'abc12345', payment_type: 'debit_card' });
   });
 
   it('rechaza formularios incompletos', () => {

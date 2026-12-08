@@ -60,10 +60,20 @@ export function Terms() {
       <h2>3. Planes y pagos</h2>
       <ul>
         <li>
-          Los planes, sus límites y precios se muestran en la sección Suscripción. Cada pago verificado suma 30 días.
+          Los planes, sus límites y precios se muestran en la sección Suscripción. Cada pago aprobado cubre un mes.
         </li>
         <li>
-          Si un plan pago vence y no se renueva, la cuenta pasa a los límites del plan disponible sin borrar tus datos.
+          Si pagas con tarjeta, el plan se renueva y se cobra cada mes hasta que lo canceles. El mes gratis pasa a cobro
+          automático al terminar, salvo que canceles antes. Puedes cancelar cuando quieras desde Suscripción y conservas
+          el plan hasta la fecha ya pagada.
+        </li>
+        <li>
+          Si el plan vence y no entra el pago, sigue activo 5 días. Después la cuenta queda en solo lectura, sin borrar
+          tus datos. Si cancelaste la renovación, pasa a solo lectura al vencer.
+        </li>
+        <li>
+          Puedes pedir el reembolso de un pago desde Suscripción. Esto no limita los derechos que te da la ley
+          colombiana.
         </li>
       </ul>
       <h2>4. Tus datos y los de tus clientes</h2>

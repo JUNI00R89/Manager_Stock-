@@ -56,6 +56,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../components/ui/dialog';
+import { BusinessPayments, PaymentsToReview } from '../components/PlatformPayments';
 import { ConfirmActionDialog } from '../components/ConfirmActionDialog';
 import { Card } from '../components/ui/card';
 import { SupportCenter } from '../components/SupportCenter';
@@ -143,6 +144,10 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   subscription_payment_manually_verified: 'Pago verificado y plan activado',
   subscription_renewed: 'Pago del mes registrado',
   subscription_request_cancelled: 'Solicitud de suscripción cancelada',
+  subscription_renewal_cancelled: 'Cobros automáticos cancelados',
+  subscription_refund_refunded: 'Pago reembolsado',
+  subscription_refund_processing: 'Reembolso en proceso',
+  subscription_refund_declined: 'Solicitud de reembolso rechazada',
   support_reply: 'Respuesta de soporte',
   support_case_status: 'Estado de caso actualizado',
 };
@@ -1611,6 +1616,8 @@ export function PlatformAdmin() {
               </div>
             </Card>
 
+            <PaymentsToReview onChange={() => void refresh({ silent: true })} />
+
             {loading && !subscriptions.length ? (
               <Card className="flex items-center justify-center gap-3 rounded-2xl border-slate-200 p-12 text-slate-500 shadow-sm">
                 <LoaderCircle className="animate-spin" />
@@ -1726,8 +1733,8 @@ export function PlatformAdmin() {
                             </p>
                             <p className="mt-1 text-xs leading-5 text-indigo-900/80">
                               {subscription.plan.priceCOP > 0 && subscription.expiresAt
-                                ? `Suma 30 días a partir del vencimiento (${formatDate(subscription.expiresAt)}).`
-                                : 'El plan venció: se reactiva por 30 días a partir de hoy.'}
+                                ? `Suma un mes a partir del vencimiento (${formatDate(subscription.expiresAt)}).`
+                                : 'El plan venció: se reactiva por un mes a partir de hoy.'}
                             </p>
                             {subscription.lastPayment && (
                               <p className="mt-1 text-xs text-indigo-900/70">
@@ -1777,7 +1784,7 @@ export function PlatformAdmin() {
                           </div>
                         ) : (
                           <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5">
-                            <p className="text-xs text-slate-500">Plan gratuito sin cobro recurrente.</p>
+                            <p className="text-xs text-slate-500">Sin plan ni pagos registrados.</p>
                             <Button
                               size="sm"
                               variant="ghost"
@@ -1788,6 +1795,7 @@ export function PlatformAdmin() {
                             </Button>
                           </div>
                         )}
+                        <BusinessPayments subscription={subscription} onChange={() => void refresh({ silent: true })} />
                       </Card>
                     );
                   })}

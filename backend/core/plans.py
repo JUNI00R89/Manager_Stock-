@@ -8,11 +8,13 @@ Estas reglas son la fuente de verdad: el frontend solo oculta o bloquea botones.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from backend.core.config import NO_PLAN, NO_PLAN_ID, SUBSCRIPTION_PLANS
 
 PLAN_IN_FORCE_STATES = ("active", "pending_payment")
+# Días que el plan sigue funcionando tras el vencimiento mientras entra el cobro. No aplican si se canceló.
+GRACE_DAYS = 5
 
 # (prefijo o ruta exacta, función requerida). Un patrón que termina en "*" es prefijo.
 PLAN_FEATURE_ROUTES: tuple[tuple[str, str], ...] = (
@@ -58,14 +60,16 @@ def parse_utc(value: str | None) -> datetime | None:
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
-def effective_plan_id(plan_id: str | None, status: str | None, expires_at: str | None, now: datetime | None = None) -> str:
-    """Plan de pago vigente o NO_PLAN_ID. Fechas inválidas fallan cerradas (sin plan)."""
+def effective_plan_id(plan_id: str | None, status: str | None, expires_at: str | None, now: datetime | None = None,
+                      cancelled_at: str | None = None) -> str:
+    """Plan de pago vigente (días de gracia incluidos) o NO_PLAN_ID. Fechas inválidas fallan cerradas (sin plan)."""
     if plan_id not in SUBSCRIPTION_PLANS or status not in PLAN_IN_FORCE_STATES:
         return NO_PLAN_ID
     if expires_at is None:
         return plan_id  # activación manual sin vencimiento (solo SUPERADMIN o base de datos)
     expires = parse_utc(expires_at)
-    if expires is None or expires <= (now or datetime.now(timezone.utc)):
+    grace = timedelta(0) if cancelled_at else timedelta(days=GRACE_DAYS)
+    if expires is None or expires + grace <= (now or datetime.now(timezone.utc)):
         return NO_PLAN_ID
     return plan_id
 
