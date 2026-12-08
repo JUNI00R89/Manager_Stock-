@@ -316,7 +316,7 @@ export function Subscription() {
           </Card>
         )}
 
-        <div className="grid gap-5 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
           {loading && !paidPlans.length ? (
             <Card className="col-span-full flex items-center justify-center gap-3 p-10 text-muted-foreground">
               <LoaderCircle className="animate-spin" />
