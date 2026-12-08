@@ -29,6 +29,7 @@ vi.mock('../services/dataService', () => ({
   selectSubscriptionPlan: (id: string) => selectMock(id),
   getCheckoutConfig: () => checkoutMock(),
   confirmMercadoPagoReturn: vi.fn(),
+  getSubscriptionPayments: () => Promise.resolve([]),
 }));
 
 import { Subscription } from './Subscription';

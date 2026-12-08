@@ -84,8 +84,13 @@ MERCADOPAGO_WEBHOOK_SECRET = os.getenv("MERCADOPAGO_WEBHOOK_SECRET", "").strip()
 # incrustado (Checkout Bricks) en el navegador. Se entrega por la API, no se compila en la web.
 MERCADOPAGO_PUBLIC_KEY = os.getenv("MERCADOPAGO_PUBLIC_KEY", "").strip()
 # URL pública HTTPS de la app (p. ej. https://app.managerstock.co): retorno de PSE y de la suscripción.
-# En Render se toma sola de RENDER_EXTERNAL_URL (https://<servicio>.onrender.com).
-PUBLIC_APP_URL = (os.getenv("MANAGER_STOCK_PUBLIC_URL") or os.getenv("RENDER_EXTERNAL_URL") or "").strip().rstrip("/")
+PUBLIC_APP_URL = os.getenv("MANAGER_STOCK_PUBLIC_URL", "").strip().rstrip("/")
+# Correos de la suscripción (opcional). Puerto 465 = SSL; cualquier otro usa STARTTLS.
+SMTP_HOST = os.getenv("MANAGER_STOCK_SMTP_HOST", "").strip()
+SMTP_PORT = int(os.getenv("MANAGER_STOCK_SMTP_PORT", "").strip() or 587)
+SMTP_USER = os.getenv("MANAGER_STOCK_SMTP_USER", "").strip()
+SMTP_PASSWORD = os.getenv("MANAGER_STOCK_SMTP_PASSWORD", "")
+SMTP_FROM = os.getenv("MANAGER_STOCK_SMTP_FROM", "").strip() or SMTP_USER
 MERCADOPAGO_API_BASE = "https://api.mercadopago.com"
 MERCADOPAGO_ALLOWED_LINK_HOSTS = frozenset({
     "www.mercadopago.com.co", "mercadopago.com.co", "www.mercadopago.com", "mercadopago.com",

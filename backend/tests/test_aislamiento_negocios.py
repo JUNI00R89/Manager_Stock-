@@ -54,8 +54,9 @@ ID_TABLES = {
     "user": "auth_users", "sale": "sales", "count": "physical_counts", "transfer": "inventory_transfers",
     "purchaseorder": "purchase_orders", "transition": "business_type_transitions", "case": "support_cases",
     "business": "businesses", "idempotencykey": "sales", "return": "sale_returns", "movement": "inventory_movements",
+    "payment": "mp_payments",
 }
-COLUMN_FOR = {"barcode": "barcode", "idempotencykey": "idempotency_key", "business": "id"}
+COLUMN_FOR = {"payment": "payment_id", "barcode": "barcode", "idempotencykey": "idempotency_key", "business": "id"}
 
 
 def db() -> sqlite3.Connection:

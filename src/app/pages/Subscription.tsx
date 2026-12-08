@@ -24,12 +24,14 @@ import {
   getCheckoutConfig,
   getBusinessSubscription,
   getSubscriptionPlans,
+  refreshSubscription,
   selectSubscriptionPlan,
   type BusinessSubscriptionRecord,
   type PaidPlanId,
   type PlanFeature,
   type SubscriptionPlanRecord,
 } from '../services/dataService';
+import { PaymentHistory, SubscriptionActions } from '../components/SubscriptionManager';
 import { refreshPlanFeatures } from '../components/PlanGate';
 import { FEATURE_LABELS, PLAN_CATALOG, preapprovalIdFromSearch, safeCheckoutUrl } from '../utils/plans';
 import { formatMoney as money } from '../utils/restaurantFormat';
@@ -65,6 +67,8 @@ const TAGLINES: Record<string, string> = {
 
 function statusLabel(subscription: BusinessSubscriptionRecord) {
   if (!subscription.inForce) return subscription.status === 'expired' ? 'Vencido' : 'Sin plan';
+  if (subscription.inGrace) return 'Vencido · en días de gracia';
+  if (subscription.cancelledAt) return 'Renovación cancelada';
   if (subscription.onTrial) return 'Prueba gratis';
   if (subscription.status === 'pending_payment') return 'Cambio pendiente';
   return 'Activo';
@@ -92,6 +96,13 @@ export function Subscription() {
   const confirmedRef = useRef(false);
   const [checkoutEnabled, setCheckoutEnabled] = useState(false);
   const navigate = useNavigate();
+  // Cambia para que el historial de pagos se vuelva a leer.
+  const [version, setVersion] = useState(0);
+  const applyChange = useCallback((updated?: BusinessSubscriptionRecord) => {
+    if (updated) setSubscription(updated);
+    setVersion(value => value + 1);
+    refreshPlanFeatures();
+  }, []);
 
   // Plan que eligió en la página de inicio antes de registrarse (?plan=...).
   const [params, setParams] = useSearchParams();
@@ -128,12 +139,27 @@ export function Subscription() {
     if (new URLSearchParams(window.location.search).get('pago') === 'pendiente') {
       window.history.replaceState(null, '', window.location.pathname);
       toast.info('Estamos confirmando tu pago con Mercado Pago. Tu plan se activa apenas se apruebe.');
-      window.setTimeout(() => {
-        refreshPlanFeatures();
-        void load();
-      }, 5000);
+      const timers = [2000, 8000, 20000, 45000].map(delay =>
+        window.setTimeout(() => {
+          refreshSubscription()
+            .then(applyChange)
+            .catch(() => undefined); // se reintenta; el aviso de Mercado Pago también lo activa
+        }, delay),
+      );
+      return () => timers.forEach(window.clearTimeout);
     }
-  }, [load]);
+  }, [applyChange]);
+
+  const refreshNow = async () => {
+    setLoading(true);
+    try {
+      applyChange(await refreshSubscription());
+    } catch (error) {
+      toastError(error, 'No se pudo consultar Mercado Pago.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     const preapprovalId = preapprovalIdFromSearch(window.location.search);
@@ -265,13 +291,13 @@ export function Subscription() {
                   )}
                   {subscription.onTrial && subscription.trialEndsAt ? (
                     <p className="mt-1 text-sm font-medium text-foreground">
-                      Prueba gratis hasta el {formatDay(subscription.trialEndsAt)}; luego{' '}
-                      {money(subscription.plan.priceCOP)} / mes.
+                      Prueba gratis hasta el {formatDay(subscription.trialEndsAt)}
+                      {subscription.mercadoPagoLinked ? `; luego ${money(subscription.plan.priceCOP)} / mes.` : '.'}
                     </p>
                   ) : subscription.inForce && subscription.expiresAt ? (
                     <p className="mt-1 text-sm font-medium text-foreground">
-                      {subscription.mercadoPagoLinked ? 'Próximo cobro / vigente hasta' : 'Vigente hasta'} el{' '}
-                      {formatDay(subscription.expiresAt)}
+                      {subscription.inGrace ? 'Venció' : 'Vigente hasta'} el {formatDay(subscription.expiresAt)}
+                      {subscription.nextChargeAt && ` · Próximo cobro el ${formatDay(subscription.nextChargeAt)}`}
                     </p>
                   ) : null}
                 </div>
@@ -286,6 +312,7 @@ export function Subscription() {
             {subscription.status === 'pending_payment' && subscription.pendingPlan && (
               <PendingPayment subscription={subscription} />
             )}
+            <SubscriptionActions subscription={subscription} checkoutEnabled={checkoutEnabled} onChange={applyChange} />
           </Card>
         )}
 
@@ -368,7 +395,7 @@ export function Subscription() {
                       {lockedSameLinked
                         ? 'Plan actual'
                         : isCurrent
-                          ? 'Renovar con Mercado Pago'
+                          ? 'Renovar plan'
                           : trial
                             ? 'Empezar mes gratis'
                             : current
@@ -381,6 +408,8 @@ export function Subscription() {
             })
           )}
         </div>
+
+        <PaymentHistory version={version} onChange={applyChange} />
 
         <Card className="overflow-x-auto rounded-2xl p-5 sm:p-6">
           <h3 className="font-semibold text-foreground">Qué incluye cada plan</h3>
@@ -436,7 +465,7 @@ export function Subscription() {
             </div>
             <Button
               variant="outline"
-              onClick={() => void load()}
+              onClick={() => void refreshNow()}
               disabled={loading}
               className="ml-auto shrink-0 rounded-xl"
               aria-label="Actualizar"

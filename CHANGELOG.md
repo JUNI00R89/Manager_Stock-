@@ -22,6 +22,12 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
   vez (migración 017); la app web se puede instalar; elegir un plan en la
   página de inicio lleva hasta el pago; los empleados se asignan por negocio;
   prueba de aislamiento entre negocios sobre todas las rutas de la API.
+- Pasarela completa (migración 018): cancelar y reactivar la renovación, cambiar
+  la tarjeta, historial de pagos, reembolsos con aprobación del SUPERADMIN,
+  contracargos, 5 días de gracia, correos opcionales y conciliación con Mercado
+  Pago cada 15 minutos. Cada pago suma un mes calendario (antes 30 días). Corrige
+  cobros dobles por avisos en desorden, clics repetidos o respuestas perdidas.
+  Se retira el despliegue de prueba en Render.
 - Sincronización 3 con el prototipo: contraseñas seguras, sesión que se
   renueva con el uso, «mantener sesión iniciada» (30 días), aceptación de los
   Términos y la Política de datos (páginas `/terminos` y `/privacidad`,
