@@ -61,6 +61,7 @@ __all__ = ["app", "connection", "hash_password", "prepare_database", "timestamp_
 
 logger = logging.getLogger("manager_stock")
 MAINTENANCE_INTERVAL_SECONDS = 60
+BILLING_INTERVAL_SECONDS = 15 * 60  # conciliación con Mercado Pago y correos
 
 
 def run_maintenance() -> None:
@@ -127,6 +128,16 @@ async def maintenance_worker() -> None:
         await asyncio.to_thread(run_maintenance)  # SQLite may wait up to 10 s for the lock; never block every request
 
 
+async def billing_worker() -> None:
+    from backend.services.subscription_billing import reconcile_subscriptions
+    while True:
+        await asyncio.sleep(BILLING_INTERVAL_SECONDS)
+        try:
+            await asyncio.to_thread(reconcile_subscriptions)
+        except Exception:
+            logger.exception("Falló la conciliación de suscripciones; se reintenta en el siguiente ciclo")
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     prepare_database()
@@ -137,6 +148,7 @@ async def lifespan(_app: FastAPI):
     from backend.backups import backup_worker
     backup_task = asyncio.create_task(backup_worker(DB_PATH)) if os.getenv('MANAGER_STOCK_AUTO_BACKUP', '1') != '0' and not USES_POSTGRES else None
     task = asyncio.create_task(maintenance_worker())
+    billing_task = asyncio.create_task(billing_worker())
     try:
         yield
     finally:
@@ -144,11 +156,12 @@ async def lifespan(_app: FastAPI):
             backup_task.cancel()
             try: await backup_task
             except asyncio.CancelledError: pass
-        task.cancel()
-        try:
-            await task
-        except asyncio.CancelledError:
-            pass
+        for running in (task, billing_task):
+            running.cancel()
+            try:
+                await running
+            except asyncio.CancelledError:
+                pass
 
 
 app = FastAPI(title="Manager Stock API", version="1.0.0", description="API local para inventario, ventas, proveedores y pedidos.", lifespan=lifespan)

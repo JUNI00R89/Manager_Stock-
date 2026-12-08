@@ -224,7 +224,7 @@ SESSION_QUERY = """SELECT u.id,u.business_id,u.email,u.full_name,u.role,u.custom
     b.suspension_reason,b.suspension_description,b.suspended_at,s.token_hash,
     s.expires_at AS session_expires_at,s.persistent AS session_persistent,
     cr.id AS custom_role_row_id,cr.permissions_json AS custom_permissions_json,
-    bs.plan_id AS sub_plan_id,bs.status AS sub_status,bs.expires_at AS sub_expires_at
+    bs.plan_id AS sub_plan_id,bs.status AS sub_status,bs.expires_at AS sub_expires_at,bs.cancelled_at AS sub_cancelled_at
     FROM auth_sessions s JOIN auth_users u ON u.id=s.user_id
     LEFT JOIN businesses b ON b.id=u.business_id
     LEFT JOIN custom_roles cr ON cr.id=u.custom_role_id AND cr.business_id=u.business_id
@@ -321,7 +321,7 @@ async def authenticate_and_authorize(request: Request, call_next):
 
     # El plan se valida en la API: ocultar un botón en React no basta.
     if role != "superadmin" and row["business_id"] and not is_suspended:
-        plan_id = effective_plan_id(row["sub_plan_id"], row["sub_status"], row["sub_expires_at"])
+        plan_id = effective_plan_id(row["sub_plan_id"], row["sub_status"], row["sub_expires_at"], cancelled_at=row["sub_cancelled_at"])
         plan_denial = subscription_denial(plan_id, path, method)
         if plan_denial:
             return JSONResponse(status_code=402, content=plan_denial)

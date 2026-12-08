@@ -750,6 +750,41 @@
       }
     },
     "/api/subscription/card": {
+      "put": {
+        "summary": "Change Subscription Card",
+        "description": "Cambia la tarjeta de los próximos cobros sin cancelar la suscripción.",
+        "operationId": "change_subscription_card_api_subscription_card_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeCardPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "summary": "Subscribe With Card",
         "description": "Suscripción con renovación automática a tarjeta, creada desde el formulario propio.",
@@ -796,6 +831,110 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/OneTimePaymentPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/subscription/payments": {
+      "get": {
+        "summary": "Subscription Payments",
+        "operationId": "subscription_payments_api_subscription_payments_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/subscription/refresh": {
+      "post": {
+        "summary": "Refresh Subscription",
+        "description": "Consulta Mercado Pago ahora mismo (p. ej. al volver del banco), sin esperar el webhook.",
+        "operationId": "refresh_subscription_api_subscription_refresh_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/subscription/cancel": {
+      "post": {
+        "summary": "Cancel Subscription",
+        "description": "Cancela la renovación automática. Conserva el plan hasta la fecha ya pagada.",
+        "operationId": "cancel_subscription_api_subscription_cancel_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/subscription/cancel-pending": {
+      "post": {
+        "summary": "Cancel Pending Subscription",
+        "description": "Descarta un pago o cambio de plan sin terminar. El plan vigente no cambia.",
+        "operationId": "cancel_pending_subscription_api_subscription_cancel_pending_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/subscription/refund-request": {
+      "post": {
+        "summary": "Request Subscription Refund",
+        "description": "El propietario pide el reembolso; lo aprueba SUPERADMIN.",
+        "operationId": "request_subscription_refund_api_subscription_refund_request_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefundRequestPayload"
               }
             }
           },
@@ -894,6 +1033,108 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/PlatformSubscriptionActionPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/subscription-payments/review": {
+      "get": {
+        "summary": "Platform Payments To Review",
+        "description": "Reembolsos pedidos por los propietarios y pagos con algo por resolver.",
+        "operationId": "platform_payments_to_review_api_platform_subscription_payments_review_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/subscriptions/{business_id}/payments": {
+      "get": {
+        "summary": "Platform Business Payments",
+        "operationId": "platform_business_payments_api_platform_subscriptions__business_id__payments_get",
+        "parameters": [
+          {
+            "name": "business_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Business Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/subscriptions/{business_id}/refund": {
+      "post": {
+        "summary": "Platform Refund",
+        "description": "Reembolso total de un pago de Mercado Pago, o rechazo de la solicitud del propietario.",
+        "operationId": "platform_refund_api_platform_subscriptions__business_id__refund_post",
+        "parameters": [
+          {
+            "name": "business_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Business Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatformRefundPayload"
               }
             }
           }
@@ -7013,6 +7254,22 @@
         ],
         "title": "CashSessionOpenPayload"
       },
+      "ChangeCardPayload": {
+        "properties": {
+          "cardTokenId": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 8,
+            "pattern": "^[A-Za-z0-9]+$",
+            "title": "Cardtokenid"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cardTokenId"
+        ],
+        "title": "ChangeCardPayload"
+      },
       "ChangePasswordPayload": {
         "properties": {
           "currentPassword": {
@@ -8641,31 +8898,16 @@
             ],
             "title": "Token"
           },
-          "issuer_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 20,
-                "pattern": "^[0-9]*$"
-              },
-              {
-                "type": "null"
-              }
+          "payment_type": {
+            "type": "string",
+            "enum": [
+              "credit_card",
+              "debit_card",
+              "prepaid_card",
+              "bank_transfer",
+              "ticket"
             ],
-            "title": "Issuer Id"
-          },
-          "installments": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 36.0,
-                "minimum": 1.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Installments"
+            "title": "Payment Type"
           },
           "payer": {
             "$ref": "#/components/schemas/PaymentPayer"
@@ -8687,6 +8929,7 @@
         "type": "object",
         "required": [
           "payment_method_id",
+          "payment_type",
           "payer"
         ],
         "title": "PaymentFormData",
@@ -8949,6 +9192,31 @@
         ],
         "title": "PlatformCreateUserPayload"
       },
+      "PlatformRefundPayload": {
+        "properties": {
+          "paymentId": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Paymentid"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "refund",
+              "decline"
+            ],
+            "title": "Action"
+          }
+        },
+        "type": "object",
+        "required": [
+          "paymentId",
+          "action"
+        ],
+        "title": "PlatformRefundPayload"
+      },
       "PlatformSubscriptionActionPayload": {
         "properties": {
           "action": {
@@ -8957,7 +9225,8 @@
               "confirm_payment",
               "renew",
               "cancel_request",
-              "link_mercadopago"
+              "link_mercadopago",
+              "cancel_renewal"
             ],
             "title": "Action"
           },
@@ -9487,6 +9756,29 @@
           "ingredients"
         ],
         "title": "RecipePayload"
+      },
+      "RefundRequestPayload": {
+        "properties": {
+          "paymentId": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Paymentid"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 5,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "paymentId",
+          "reason"
+        ],
+        "title": "RefundRequestPayload"
       },
       "RegisterPayload": {
         "properties": {

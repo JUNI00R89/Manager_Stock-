@@ -26,6 +26,7 @@ from backend.core import config, rate_limit  # noqa: E402
 from backend.main import app, connection, hash_password  # noqa: E402
 from backend.routers import subscriptions as subs_router  # noqa: E402
 from backend.services import mercadopago as mp  # noqa: E402
+from backend.services.subscriptions import add_month  # noqa: E402
 
 PASSWORD = "PruebaSegura123!"
 SECRET = "secreto-webhook-de-prueba"
@@ -180,12 +181,12 @@ def check_trial_then_first_charge(world: World) -> tuple[dict, str]:
     assert world.webhook("subscription_preapproval", "preA1").status_code == 200
     assert world.current(owner)["expiresAt"] == current["expiresAt"]
 
-    # Primer cobro al terminar la prueba: suma 30 días desde el fin de la prueba.
+    # Primer cobro al terminar la prueba: suma un mes desde el fin de la prueba.
     world.fake.payment("ap1", "preA1", 39900, 9001)
     paid = world.webhook("subscription_authorized_payment", "ap1")
     assert paid.json()["result"] == "payment_applied", paid.text
     after = world.current(owner)
-    assert not after["onTrial"] and close_to(after["expiresAt"], trial_end + timedelta(days=30))
+    assert not after["onTrial"] and close_to(after["expiresAt"], add_month(trial_end))
     assert world.webhook("subscription_authorized_payment", "ap1").json()["result"] == "duplicate"
     assert world.current(owner)["expiresAt"] == after["expiresAt"], "the same charge never adds two periods"
 
@@ -313,7 +314,7 @@ def check_features_per_plan(world: World) -> None:
 
     # Vencido: vuelve a solo lectura.
     with connection() as conn:
-        conn.execute("UPDATE business_subscriptions SET expires_at=? WHERE business_id=?", ((datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat(), business))
+        conn.execute("UPDATE business_subscriptions SET expires_at=? WHERE business_id=?", ((datetime.now(timezone.utc) - timedelta(days=5, minutes=1)).isoformat(), business))
     assert world.client.get("/api/products", headers=owner).status_code == 200
     blocked = world.client.post("/api/products", headers=owner, json={"name": "X", "sku": "X1", "category": "Otros", "price": 1, "cost": 0, "stock": 0, "minStock": 0})
     assert blocked.status_code == 402 and blocked.json()["code"] == "SUBSCRIPTION_REQUIRED"
@@ -334,7 +335,7 @@ def check_superadmin_links_unassigned(world: World) -> None:
     world.fake.payment("apE2", "preE1", 79900, 9702)
     before = world.current(owner)["expiresAt"]
     assert world.webhook("subscription_authorized_payment", "apE2").json()["result"] == "payment_applied"
-    assert close_to(world.current(owner)["expiresAt"], parse(before) + timedelta(days=30))
+    assert close_to(world.current(owner)["expiresAt"], add_month(parse(before)))
 
 
 def check_no_secrets_leak(world: World) -> None:

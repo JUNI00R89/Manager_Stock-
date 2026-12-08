@@ -27,6 +27,7 @@ from backend.core import config, rate_limit  # noqa: E402
 from backend.main import app  # noqa: E402
 from backend.routers import subscriptions as subs_router  # noqa: E402
 from backend.services import mercadopago as mp  # noqa: E402
+from backend.services.subscriptions import add_month  # noqa: E402
 
 PASSWORD = "PruebaSegura123!"
 SECRET = "secreto-webhook-de-prueba"
@@ -44,6 +45,14 @@ class FakeMercadoPago:
         self.next_payment_status = "approved"
         self.reject_cards = False
 
+    def order(self, pay_id: str) -> dict:
+        """Así devuelve Mercado Pago una order."""
+        p = self.payments[pay_id]
+        status = {"approved": "processed", "pending": "action_required", "rejected": "failed", "cancelled": "canceled"}.get(p["status"], p["status"])
+        method = {"id": p["payment_method_id"], **({"redirect_url": "https://www.mercadopago.com.co/sandbox/payments/pse/redirect"} if p["status"] == "pending" else {})}
+        return {"id": pay_id, "external_reference": p["external_reference"], "status": status, "status_detail": status, "total_amount": p["transaction_amount"], "currency": "COP",
+                "transactions": {"payments": [{"status": status, "status_detail": "insufficient_amount" if status == "failed" else status, "payment_method": method}]}}
+
     def handler(self, request: httpx.Request) -> httpx.Response:
         assert request.headers["authorization"] == f"Bearer {TOKEN}"
         assert request.url.host == "api.mercadopago.com"
@@ -57,21 +66,27 @@ class FakeMercadoPago:
             self.preapprovals[pre_id] = {**body, "id": pre_id, "status": "authorized",
                                          "payer_id": self.payer_for_token.get(body["card_token_id"], 1)}
             self.preapprovals[pre_id].pop("card_token_id")
+            if body["auto_recurring"].get("start_date"):  # así responde Mercado Pago, aunque no sea una prueba
+                self.preapprovals[pre_id]["auto_recurring"]["free_trial"] = {"frequency": 1, "frequency_type": "months"}
             return httpx.Response(201, json=self.preapprovals[pre_id])
         if path.startswith("/preapproval/"):
             pre_id = path.rsplit("/", 1)[1]
             if method == "PUT":
                 self.preapprovals[pre_id]["status"] = body["status"]
             return httpx.Response(200, json=self.preapprovals[pre_id])
-        if method == "POST" and path == "/v1/payments":
+        if method == "POST" and path == "/v1/orders":
             assert request.headers.get("x-idempotency-key", "").startswith("CHK"), "every payment carries an idempotency key"
-            pay_id = str(next(self.ids))
-            status = self.next_payment_status
-            payment = {**body, "id": int(pay_id), "status": status, "currency_id": "COP"}
-            if status == "pending":
-                payment["transaction_details"] = {"external_resource_url": "https://www.mercadopago.com.co/sandbox/payments/pse/redirect"}
-            self.payments[pay_id] = payment
-            return httpx.Response(201, json=payment)
+            assert body["total_amount"] == body["transactions"]["payments"][0]["amount"]
+            pay_id = f"ORD{next(self.ids)}"
+            self.payments[pay_id] = {"id": pay_id, "status": self.next_payment_status, "transaction_amount": body["total_amount"],
+                                     "external_reference": body["external_reference"], "payment_method_id": body["transactions"]["payments"][0]["payment_method"]["id"]}
+            rejected = self.next_payment_status == "rejected"
+            return httpx.Response(402 if rejected else 201, json={"errors": [], "data": self.order(pay_id)} if rejected else self.order(pay_id))
+        if path.startswith("/v1/orders/") and method == "GET":
+            return httpx.Response(200, json=self.order(path.rsplit("/", 1)[1]))
+        if path == "/v1/orders":
+            ref = request.url.params["external_reference"]
+            return httpx.Response(200, json={"data": [self.order(k) for k, p in self.payments.items() if k.startswith("ORD") and p["external_reference"] == ref]})
         if path.startswith("/v1/payments/"):
             pay_id = path.rsplit("/", 1)[1]
             return httpx.Response(200, json=self.payments[pay_id]) if pay_id in self.payments else httpx.Response(404, json={})
@@ -117,7 +132,7 @@ class World:
         return self.client.get("/api/subscription", headers=owner).json()
 
 
-PSE_FORM = {"payment_method_id": "pse", "financial_institution": "1507",
+PSE_FORM = {"payment_method_id": "pse", "payment_type": "bank_transfer", "financial_institution": "1507",
             "payer": {"email": "pagador@correo.co", "entity_type": "individual", "first_name": "Ana", "last_name": "Pérez",
                       "identification": {"type": "CC", "number": "1020304050"},
                       "address": {"zip_code": "110111", "street_name": "Calle 1", "street_number": "2", "neighborhood": "Centro",
@@ -195,19 +210,19 @@ def check_pse_month(world: World) -> None:
     data = response.json()
     assert data["paymentStatus"] == "pending" and data["redirectUrl"].startswith("https://"), data
     assert data["plan"]["id"] == "none", "a pending PSE payment does not unlock the plan"
-    method, path, body, headers = next(x for x in reversed(world.fake.sent) if x[1] == "/v1/payments" and x[0] == "POST")
-    assert body["transaction_amount"] == 79900, "the amount always comes from the plan, never from the browser"
-    assert body["transaction_details"]["financial_institution"] == "1507" and body["additional_info"]["ip_address"]
-    assert body["callback_url"].startswith("https://")
-    pay_id = str(max(int(k) for k in world.fake.payments))
+    method, path, body, headers = next(x for x in reversed(world.fake.sent) if x[1] == "/v1/orders" and x[0] == "POST")
+    assert body["total_amount"] == "79900", "the amount always comes from the plan, never from the browser"
+    assert body["transactions"]["payments"][0]["payment_method"]["financial_institution"] == "1507" and body["additional_info"]["payer.ip_address"]
+    assert body["config"]["online"]["callback_url"].startswith("https://")
+    pay_id = list(world.fake.payments)[-1]
 
     # El banco aprueba: llega el webhook "payment" y se verifica en la API.
     world.fake.payments[pay_id]["status"] = "approved"
-    assert world.webhook("payment", pay_id).json()["result"] == "payment_applied"
+    assert world.webhook("order", pay_id).json()["result"] == "payment_applied"
     current = world.current(owner)
     assert current["plan"]["id"] == "business" and not current["mercadoPagoLinked"]
-    assert close_to(current["expiresAt"], datetime.now(timezone.utc) + timedelta(days=30))
-    assert world.webhook("payment", pay_id).json()["result"] == "duplicate"
+    assert close_to(current["expiresAt"], add_month(datetime.now(timezone.utc)))
+    assert world.webhook("order", pay_id).json()["result"] == "duplicate"
     assert world.current(owner)["expiresAt"] == current["expiresAt"]
 
     # Pagar el mes siguiente por adelantado suma desde el vencimiento.
@@ -215,17 +230,17 @@ def check_pse_month(world: World) -> None:
     subs_router.checkouts_by_business.reset()
     again = world.pay(owner, "business", {**PSE_FORM, "payment_method_id": "efecty", "financial_institution": None})
     assert again.status_code == 200 and again.json()["mercadoPagoResult"] == "payment_applied", again.text
-    assert close_to(world.current(owner)["expiresAt"], datetime.fromisoformat(current["expiresAt"].replace("Z", "+00:00")) + timedelta(days=30))
+    assert close_to(world.current(owner)["expiresAt"], add_month(datetime.fromisoformat(current["expiresAt"].replace("Z", "+00:00")), datetime.now(timezone.utc).day))
 
 
 def check_payment_validation(world: World) -> None:
     owner = world.owner("validacion@co.local")
-    for bad in ({**PSE_FORM, "payment_method_id": "../pse"}, {**PSE_FORM, "installments": 99},
+    for bad in ({**PSE_FORM, "payment_method_id": "../pse"}, {**PSE_FORM, "payment_type": "x"},
                 {**PSE_FORM, "payer": {**PSE_FORM["payer"], "email": "no-es-correo"}}):
         assert world.pay(owner, "business", bad).status_code == 422
     world.fake.next_payment_status = "rejected"
     try:
-        assert world.pay(owner, "enterprise", {**PSE_FORM, "payment_method_id": "visa", "token": "tok00000007", "installments": 1}).status_code == 422
+        assert world.pay(owner, "enterprise", {**PSE_FORM, "payment_method_id": "visa", "token": "tok00000007"}).status_code == 422
     finally:
         world.fake.next_payment_status = "approved"
     assert world.current(owner)["plan"]["id"] == "none"
@@ -235,8 +250,8 @@ def check_payment_validation(world: World) -> None:
     # Monto menor al plan (p. ej. manipulado en Mercado Pago): no se aplica.
     with __import__("backend.main", fromlist=["connection"]).connection() as conn:
         conn.execute("INSERT INTO subscription_checkout_intents (id,business_id,plan_id,with_trial,created_at,expires_at) SELECT 'CHKfake1',business_id,'enterprise',0,'2026-01-01','2099-01-01' FROM auth_users WHERE email='validacion@co.local'")
-    world.fake.payments["556"] = {"id": 556, "status": "approved", "transaction_amount": 1600, "currency_id": "COP", "external_reference": "CHKfake1"}
-    assert world.webhook("payment", "556").json()["result"] == "amount_mismatch"
+    world.fake.payments["ORD556"] = {"id": "ORD556", "payment_method_id": "pse", "status": "approved", "transaction_amount": 1600, "currency_id": "COP", "external_reference": "CHKfake1"}
+    assert world.webhook("order", "ORD556").json()["result"] == "amount_mismatch"
     assert world.current(owner)["plan"]["id"] == "none"
     # Solo el propietario paga.
     assert world.client.post("/api/subscription/payment", json={"planId": "business", "formData": PSE_FORM}).status_code == 401
@@ -246,7 +261,7 @@ def check_switch_from_card_to_other_plan(world: World, owner: dict) -> None:
     pre_id = next(p for p in world.fake.preapprovals.values() if p["auto_recurring"].get("start_date") and p["status"] == "authorized")["id"]
     subs_router.checkouts_by_business.reset()
     world.fake.next_payment_status = "approved"
-    response = world.pay(owner, "enterprise", {**PSE_FORM, "payment_method_id": "visa", "token": "tok00000008", "installments": 1})
+    response = world.pay(owner, "enterprise", {**PSE_FORM, "payment_method_id": "visa", "token": "tok00000008"})
     assert response.status_code == 200 and response.json()["plan"]["id"] == "enterprise", response.text
     assert world.fake.preapprovals[pre_id]["status"] == "cancelled", "the old automatic card charge is cancelled"
 

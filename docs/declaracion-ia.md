@@ -198,6 +198,17 @@ autor (ver `CONTRIBUTING.md`).
 | Limitaciones | PEN-37 a PEN-40. |
 | Responsabilidad | Frank Junior Benítez Mosquera |
 
+### Pasarela completa — `feat/pasarela-completa`
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Revisión de la pasarela, reproducción de fallos de cobro, diseño e implementación con Claude de gracia, cancelación, reembolsos, conciliación y correos, con sus pruebas, pantallas y documentación. |
+| Autoría | Frank Junior Benítez Mosquera, con asistencia de IA (Claude). |
+| Partes afectadas | `services/{subscriptions,subscription_billing,billing_emails,mercadopago}.py`, `routers/subscriptions.py`, `core/{plans,middleware,config}.py`, `main.py`, migración 018; pantallas de suscripción, pago y plataforma. |
+| Validación humana | |
+| Limitaciones | PEN-44. |
+| Responsabilidad | Frank Junior Benítez Mosquera |
+
 ### Sincronización 4 — `chore/sincronizar-prototipo-4`
 
 | Campo | Contenido |

@@ -3,7 +3,7 @@
 Runbooks y procedimientos: instalación, arranque, copias de seguridad,
 creación del SUPERADMIN, datos de demostración y despliegue.
 
-- Probar gratis en internet con pagos de prueba: [prueba-gratis.md](prueba-gratis.md)
+- Probar los pagos sin plata real: [prueba-gratis.md](prueba-gratis.md)
 - Publicar en internet: [despliegue.md](despliegue.md)
 - Suscripciones y pagos con Mercado Pago: [suscripciones-mercadopago.md](suscripciones-mercadopago.md)
 
