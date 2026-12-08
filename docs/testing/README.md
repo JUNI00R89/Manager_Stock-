@@ -199,6 +199,13 @@ $env:MANAGER_STOCK_TEST_POSTGRES = "postgresql://usuario:clave@localhost:5432"
 
 Tras agregar una migración: `python scripts/generate_postgres_schema.py`.
 
+## Pruebas agregadas con los arreglos del recorrido (08/12/2026)
+
+| Archivo | Cubre |
+|---|---|
+| `test_inventory_locations.py` (ampliada) | Con el stock negativo apagado, ni el dueño puede sacar más de lo que hay (409); al encenderlo, la misma salida pasa |
+| `Appointments.test.tsx` | La agenda va a la semana siguiente, la cita se abre con Enter, el detalle se cierra con «Cerrar» y «Hoy» vuelve a la semana actual |
+
 ## Mediciones de la versión 1.0.0
 
 Tiempos de las vistas, lector, anchos de 320 px a 4K, navegadores y

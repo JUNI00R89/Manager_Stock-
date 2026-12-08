@@ -8,6 +8,20 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 
 ## [Unreleased]
 
+### Fixed
+- Con el stock negativo apagado nadie deja existencias bajo cero, tampoco el
+  dueño ni el administrador; el permiso `inventory.negative` solo deja cambiar
+  esa opción (#36).
+- En el celular las pantallas se acomodan en una columna.
+- La agenda de servicios pasa de semana o de día (Anterior, Hoy, Siguiente) y
+  las citas se abren con el teclado.
+- Los campos de bodega tienen nombre para el lector de pantalla; en el POS del
+  celular una barra «Ver carrito» lleva al carrito y «Cobrar» avisa que falta
+  el método de pago.
+- En el hotel, «Salida vencida» en las habitaciones ocupadas que ya debían
+  salir y «Abonos menos devoluciones» en lugar de «Cobrado neto»; el botón de
+  cerrar los diálogos se llama «Cerrar».
+
 ## [1.0.0] - 2026-12-08
 
 Primera versión del repositorio oficial: el prototipo portado por etapas (0 a

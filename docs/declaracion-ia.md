@@ -252,3 +252,14 @@ autor (ver `CONTRIBUTING.md`).
 | Validación humana | |
 | Limitaciones | PEN-17 y PEN-46. |
 | Responsabilidad | Frank Junior Benítez Mosquera |
+
+### Arreglos del recorrido — cinco ramas `fix/` y `docs/arreglos-del-recorrido`
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Lectura de los seis commits del PR #52 del prototipo; división en cinco ramas por tema sobre `main`; aplicación conservando autor y fecha y quitando del mensaje las líneas de coautoría; resolución de conflictos en `LandingPage.tsx`, `Downloads.tsx` y `Subscription.tsx` (se conserva lo del oficial y solo se agrega `grid-cols-1`); exclusión del aviso corto de la prueba gratis, que es del PR #51 del prototipo; pruebas y build con las cinco ramas juntas; documentación. |
+| Autoría | Frank Junior Benítez Mosquera. |
+| Partes afectadas | Backend: `services/inventory.py` y `tests/test_inventory_locations.py`. Frontend: 49 pantallas (clases de diseño), agenda de servicios, bodega, POS, hotel y `ui/dialog.tsx`. Documentación. |
+| Validación humana | |
+| Limitaciones | No se revisaron en un celular real; RNF-10 sigue parcial (PEN-46). |
+| Responsabilidad | Frank Junior Benítez Mosquera |
