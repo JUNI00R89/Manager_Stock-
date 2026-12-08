@@ -230,3 +230,14 @@ autor (ver `CONTRIBUTING.md`).
 | Validación humana | |
 | Limitaciones | La 1.0.0, las mediciones de RNF y la matriz de evidencias completa quedan para la parte 2, después de la Sincronización 5. |
 | Responsabilidad | Frank Junior Benítez Mosquera |
+
+### Sincronización 5 — seis ramas (`fix/tutorial-e-instalar`, `feat/lector-*`)
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Revisión de los PR #49 y #50 del prototipo; división en seis ramas encadenadas; aplicación commit por commit conservando autor y fecha y quitando del mensaje las líneas de coautoría; resolución del conflicto en `Products.tsx`; exclusión de la especificación en `docs/superpowers/`; comprobación de que `lector-bluetooth/` es idéntico al prototipo y de la huella de `core-3.5.3.jar` contra Maven Central; pruebas en cada rama; documentación. |
+| Autoría | Frank Junior Benítez Mosquera. |
+| Partes afectadas | Backend: `routers/count_reviews.py` y `tests/test_operations.py`. Frontend: lector (`scanCode`, `useScannerKeys`, `ScanField`, `ScanStatus`), etiquetas (`barcodeLabel`, `printLabels`, `LabelsDialog`), caja, restaurante, bodega, hotel, servicios, nueva venta, devoluciones, productos, tutorial, Mi cuenta y Configuración. `lector-bluetooth/` (sin mezclar). Documentación. |
+| Validación humana | |
+| Limitaciones | PEN-29 y PEN-44. |
+| Responsabilidad | Frank Junior Benítez Mosquera |

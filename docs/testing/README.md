@@ -178,6 +178,17 @@ activa el plan Empresarial por un año en cada negocio demo que aún no tenga su
 | `Notifications.test.tsx`, `Notifications.partial.test.tsx`, `reportChart.test.ts` | Alertas y gráficos de reportes |
 | `restaurantPedidosRepository.test.ts`, `sharedPedidosRepository.test.ts` | Pedidos del restaurante sin Firebase cargado |
 
+## Pruebas agregadas en la Sincronización 5
+
+| Archivo | Cubre |
+|---|---|
+| `scanCode.test.ts` | Encuentra el producto por código (tal cual, con ceros), SKU o códigos adicionales; EAN-13 leído como UPC-A |
+| `useScannerKeys.test.tsx` | Distingue el lector del teclado, también con el retraso de un lector Bluetooth |
+| `ScanField.test.tsx`, `scanLines.test.ts` | Campo de escaneo y líneas escaneadas en las pantallas de bodega |
+| `barcodeLabel.test.ts`, `printLabels.test.ts` | Las etiquetas EAN-13 y Code 128 se leen con el mismo código que tiene guardado el producto |
+| `WelcomeTour.position.test.ts`, `Account.test.tsx` | El globo del tutorial no se sale de la pantalla; repetir el tutorial desde Mi cuenta |
+| `test_operations.py` | La revisión de conteos devuelve el `barcode` de cada producto |
+
 Para correr el backend sobre PostgreSQL (una base nueva por prueba; la CI lo
 hace con PostgreSQL 17):
 
