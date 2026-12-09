@@ -8,7 +8,22 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 
 ## [Unreleased]
 
+### Added
+- QR del afiche con destino editable: el afiche impreso lleva siempre a
+  `/qr/afiche` y el SUPERADMIN elige desde Plataforma a dónde manda, sin volver
+  a imprimir (migración 019).
+- Pantalla de mesero para celular en negocios de comidas: cada empleado puede
+  ver la app completa, la pantalla de mesero o la pantalla compartida con PIN;
+  rol Mesero que trae el sistema (migración 020).
+- El personal del restaurante con PIN y los ajustes del restaurante y del menú
+  se guardan en el servidor, no solo en el navegador; el PIN va cifrado (#43).
+
 ### Fixed
+- Crear o listar traslados entre ubicaciones ya no da error 500.
+- El nombre de la ubicación se ve en las listas de bodega, traslados y entradas.
+- El selector de rol de cada usuario tiene nombre para el lector de pantalla (#42).
+- Gestionar pedidos incluye ver el menú, y los pedidos muestran el nombre de la
+  mesa con que se tomaron (#43).
 - Con el stock negativo apagado nadie deja existencias bajo cero, tampoco el
   dueño ni el administrador; el permiso `inventory.negative` solo deja cambiar
   esa opción (#36).
