@@ -263,3 +263,14 @@ autor (ver `CONTRIBUTING.md`).
 | Validación humana | |
 | Limitaciones | No se revisaron en un celular real; RNF-10 sigue parcial (PEN-46). |
 | Responsabilidad | Frank Junior Benítez Mosquera |
+
+### Port de los PR #53, #54 y #55 del prototipo — ramas `fix/flujos-pendientes`, `feat/qr-afiche`, `feat/mesero-movil` y `docs/ports-flujos-qr-mesero`
+
+| Campo | Contenido |
+|---|---|
+| Uso realizado | Lectura de los 13 commits de los PR #53, #54 y #55 del prototipo; aplicación por rama conservando autor y fecha y quitando del mensaje las líneas de coautoría; renumeración de las migraciones 015 y 016 del prototipo a 019 y 020 (la 015 está reservada para el PR #10); esquema de PostgreSQL y contrato OpenAPI regenerados con sus scripts; resolución de conflictos en `main.py`, `routes.tsx`, `UsersRoles.tsx` y la prueba de aislamiento conservando lo del oficial; ajuste de la prueba de traslados para activar un plan (ADR-007); exclusión de `docs/superpowers/`; pruebas con las tres ramas juntas; documentación. |
+| Autoría | Frank Junior Benítez Mosquera. |
+| Partes afectadas | Backend: routers `qr_links`, `restaurant_staff`, `business` e `inventory_transfers`, `services/inventory.py`, `core/middleware.py`, `core/security.py`, `schemas.py`, migraciones 019 y 020, `database/postgres/schema.sql` y sus pruebas. Frontend: Plataforma (QR), `/qr/:code`, pantalla de mesero, Usuarios y roles, personal y ajustes del restaurante. `docs/api/openapi.json`. Documentación. |
+| Validación humana | |
+| Limitaciones | La pantalla de mesero no se probó en un celular real en el oficial. El primer CI del PR #43 falló porque el contrato OpenAPI no estaba regenerado; se corrigió en la misma rama. |
+| Responsabilidad | Frank Junior Benítez Mosquera |
