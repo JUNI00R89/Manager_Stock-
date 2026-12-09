@@ -81,7 +81,7 @@ CREATE TABLE auth_users (
   custom_role_id TEXT,
   active BIGINT NOT NULL DEFAULT 1 CHECK(active IN (0,1)),
   created_at TEXT NOT NULL DEFAULT ms_now()
-, hidden_nav TEXT NOT NULL DEFAULT '[]', terms_accepted_at TEXT, terms_version TEXT);
+, hidden_nav TEXT NOT NULL DEFAULT '[]', terms_accepted_at TEXT, terms_version TEXT, app_screen TEXT NOT NULL DEFAULT 'full' CHECK(app_screen IN ('full','waiter','waiter_shared')));
 
 CREATE TABLE billing_emails (
     dedupe_key TEXT NOT NULL PRIMARY KEY,
@@ -210,6 +210,24 @@ CREATE TABLE product_option_groups (
   active BIGINT NOT NULL DEFAULT 1 CHECK(active IN (0,1)),
   created_at TEXT NOT NULL DEFAULT ms_now(),
   updated_at TEXT NOT NULL DEFAULT ms_now()
+);
+
+CREATE TABLE restaurant_prefs (
+  business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  key TEXT NOT NULL CHECK(key IN ('settings','catalog')),
+  value_json TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT ms_now(),
+  PRIMARY KEY (business_id, key)
+);
+
+CREATE TABLE restaurant_staff (
+  id TEXT PRIMARY KEY,
+  business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  role TEXT NOT NULL CHECK(role IN ('mesero','cocina','admin')),
+  active BIGINT NOT NULL DEFAULT 1,
+  pin_hash TEXT,
+  created_at TEXT NOT NULL DEFAULT ms_now()
 );
 
 CREATE TABLE restaurant_tables (
@@ -350,7 +368,7 @@ CREATE TABLE custom_roles (
   name TEXT NOT NULL,
   permissions_json TEXT NOT NULL DEFAULT '[]',
   created_by TEXT NOT NULL REFERENCES auth_users(id),
-  created_at TEXT NOT NULL DEFAULT ms_now(),
+  created_at TEXT NOT NULL DEFAULT ms_now(), preset TEXT,
   UNIQUE(business_id, name)
 );
 
@@ -959,6 +977,8 @@ CREATE INDEX idx_purchase_order_items_order ON purchase_order_items(purchase_ord
 
 CREATE INDEX idx_purchase_orders_business ON purchase_orders(business_id,status,created_at DESC);
 
+CREATE INDEX idx_restaurant_staff_business ON restaurant_staff(business_id);
+
 CREATE UNIQUE INDEX idx_restaurant_tables_number ON restaurant_tables(business_id, number);
 
 CREATE INDEX idx_sale_item_options_item ON sale_item_options(sale_item_id);
@@ -1030,3 +1050,5 @@ INSERT INTO "schema_migrations" (version, checksum) VALUES ('017_request_replays
 INSERT INTO "schema_migrations" (version, checksum) VALUES ('018_subscription_billing.sql', 'f527066c5789ebc5e53ba7dad240f746b88bec13d53436e90a7e1d1b604337ef');
 
 INSERT INTO "schema_migrations" (version, checksum) VALUES ('019_qr_links.sql', 'eac13d6dcb8c409edb01de2f3c7aa470773dad9a4cd30fdabe898851ad07188c');
+
+INSERT INTO "schema_migrations" (version, checksum) VALUES ('020_restaurant_staff.sql', '3a27607df367a382bf38edc6237aa82fdae181781d76bb4547b1d57fec471ab3');
