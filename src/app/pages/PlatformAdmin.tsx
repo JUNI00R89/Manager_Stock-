@@ -16,6 +16,7 @@ import {
   LoaderCircle,
   LogOut,
   MessageCircle,
+  QrCode,
   RefreshCw,
   RotateCcw,
   Search,
@@ -44,6 +45,7 @@ import {
   type PlatformUserRecord,
   type SupportCaseRecord,
 } from '../services/dataService';
+import { QrLinksPanel } from './platform/QrLinksPanel';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
@@ -82,7 +84,7 @@ interface PlatformBusiness {
   suspensionDescription?: string;
   suspendedAt?: string;
 }
-type TabId = 'overview' | 'businesses' | 'subscriptions' | 'users' | 'support' | 'audit';
+type TabId = 'overview' | 'businesses' | 'subscriptions' | 'users' | 'support' | 'qr' | 'audit';
 type BusinessStatusFilter = 'all' | 'active' | 'suspended';
 type SubscriptionStatusFilter = 'all' | PlatformSubscriptionRecord['status'];
 type UserStatusFilter = 'all' | 'active' | 'suspended';
@@ -98,6 +100,7 @@ const TABS: Array<{ id: TabId; label: string; icon: LucideIcon }> = [
   { id: 'subscriptions', label: 'Suscripciones', icon: CreditCard },
   { id: 'users', label: 'Usuarios', icon: Users },
   { id: 'support', label: 'Soporte', icon: MessageCircle },
+  { id: 'qr', label: 'QR del afiche', icon: QrCode },
   { id: 'audit', label: 'Auditoría', icon: History },
 ];
 
@@ -150,6 +153,7 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   subscription_refund_declined: 'Solicitud de reembolso rechazada',
   support_reply: 'Respuesta de soporte',
   support_case_status: 'Estado de caso actualizado',
+  qr_link_updated: 'Destino del QR cambiado',
 };
 const DETAIL_LABELS: Record<string, string> = {
   active: 'Activo',
@@ -165,6 +169,8 @@ const DETAIL_LABELS: Record<string, string> = {
   status: 'Estado',
   caseId: 'Caso',
   verificationMode: 'Verificación',
+  from: 'Antes',
+  to: 'Ahora',
 };
 
 const plural = (count: number, singular: string, pluralForm: string) =>
@@ -2152,6 +2158,8 @@ export function PlatformAdmin() {
             </Card>
           </div>
         )}
+
+        {activeTab === 'qr' && <QrLinksPanel />}
 
         {activeTab === 'support' && <SupportCenter mode="platform" onChanged={() => void refresh({ silent: true })} />}
 

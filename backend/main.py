@@ -42,7 +42,9 @@ from backend.routers import (
     platform,
     product_options,
     purchase_orders,
+    qr_links,
     recipes,
+    restaurant_staff,
     returns,
     sales,
     scheduling,
@@ -188,8 +190,8 @@ app.add_middleware(
 for module in (
     auth, business, subscriptions, platform, support, system, catalog, sales, suppliers,
     inventory, purchase_orders, inventory_counts, inventory_transfers,
-    inventory_reports, cash, hotel, services, orders, tables, recipes, product_options,
-    commerce, customer_credit, returns, scheduling, service_checkout, count_reviews,
+    inventory_reports, cash, hotel, services, orders, tables, recipes, product_options, restaurant_staff,
+    commerce, customer_credit, returns, scheduling, service_checkout, count_reviews, qr_links,
 ):
     app.include_router(module.router)
 app.include_router(scheduling.appointment_router)

@@ -51,7 +51,7 @@ const pathPermission = (path: string): string | null => {
   if (path.startsWith('/hotel/')) return 'hotel.view';
   if (path === '/restaurant/tables') return 'orders.view';
   if (path === '/restaurant/recipes') return 'catalog.edit';
-  if (path === '/restaurant/waiter') return 'orders.manage';
+  if (path === '/restaurant/waiter' || path === '/mesero') return 'orders.manage';
   if (path === '/restaurant/kitchen') return 'orders.view';
   if (path === '/restaurant/orders') return 'orders.manage';
   if (path === '/restaurant/catalog') return 'catalog.edit';
@@ -100,6 +100,7 @@ export function canAccessPath(
       '/restaurant/waiter',
       '/restaurant/kitchen',
       '/restaurant/tables',
+      '/mesero',
     ];
     if (!cashierRoutes.some(allowed => path === allowed || path.startsWith(`${allowed}/`))) return false;
     if (path.startsWith('/products/') && path !== '/products') return false;
@@ -113,7 +114,7 @@ export function canAccessPath(
     return false;
 
   if (config) {
-    if (path.startsWith('/restaurant/') && config.type !== 'restaurant') return false;
+    if ((path.startsWith('/restaurant/') || path === '/mesero') && config.type !== 'restaurant') return false;
     if (
       path.startsWith('/hotel/') &&
       (config.type !== 'hotel' || !(config.features.rooms || config.features.reservations))
@@ -158,6 +159,7 @@ export function canAccessPath(
       return false;
     if (
       [
+        '/mesero',
         '/restaurant/waiter',
         '/restaurant/kitchen',
         '/restaurant/orders',
@@ -171,6 +173,19 @@ export function canAccessPath(
     if (path === '/restaurant/tables' && !config.features.tables) return false;
   }
   return true;
+}
+
+/** Usuario que solo ve la pantalla de mesero para celular (propio o compartido con PIN). */
+export function isWaiterScreen(user?: Pick<AuthUser, 'screen'> | null): boolean {
+  return user?.screen === 'waiter' || user?.screen === 'waiter_shared';
+}
+
+/** A dónde entra cada usuario al iniciar sesión. */
+export function homePathFor(user: Pick<AuthUser, 'role' | 'screen' | 'businessActive'>): string {
+  if (user.role === 'superadmin') return '/platform';
+  if (user.businessActive === false) return '/suspended';
+  if (isWaiterScreen(user)) return '/mesero';
+  return '/dashboard';
 }
 
 export function canManageUsers(role?: AppRole | null): boolean {

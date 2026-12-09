@@ -1,9 +1,12 @@
 import { lazy, Suspense } from 'react';
+const WaiterMobile = lazy(() =>
+  import('./pages/restaurant/WaiterMobile').then(module => ({ default: module.WaiterMobile })),
+);
 const Account = lazy(() => import('./pages/Account').then(module => ({ default: module.Account })));
 import { createBrowserRouter, Navigate, useLocation, useNavigate, useRouteError } from 'react-router';
 import { useAuth } from './context/AuthContext';
 import { useBusiness } from './context/BusinessContext';
-import { canAccessPath, rolePermissions } from './security/permissions';
+import { canAccessPath, homePathFor, isWaiterScreen, rolePermissions } from './security/permissions';
 import { isInstalledApp } from './services/installedApp';
 import { homeAfterSetup } from './utils/chosenPlan';
 const Login = lazy(() => import('./pages/Login').then(module => ({ default: module.Login })));
@@ -80,6 +83,7 @@ const SuspendedBusiness = lazy(() =>
 const PlatformAdmin = lazy(() => import('./pages/PlatformAdmin').then(module => ({ default: module.PlatformAdmin })));
 const LandingPage = lazy(() => import('./pages/LandingPage').then(module => ({ default: module.LandingPage })));
 const Downloads = lazy(() => import('./pages/Downloads').then(module => ({ default: module.Downloads })));
+const QrRedirect = lazy(() => import('./pages/QrRedirect').then(module => ({ default: module.QrRedirect })));
 const HotelToday = lazy(() => import('./pages/hotel/Today').then(module => ({ default: module.HotelToday })));
 const HotelIncome = lazy(() => import('./pages/hotel/Income').then(module => ({ default: module.HotelIncome })));
 const Rooms = lazy(() => import('./pages/hotel/Rooms').then(module => ({ default: module.Rooms })));
@@ -149,8 +153,11 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
     return <Navigate to="/suspended" replace />;
   }
   if (location.pathname === '/suspended')
-    return <Navigate to={isConfigured ? '/dashboard' : '/business-setup'} replace />;
+    return <Navigate to={isConfigured ? homePathFor(user) : '/business-setup'} replace />;
   if (location.pathname !== '/business-setup' && !isConfigured) return <Navigate to="/business-setup" replace />;
+  // La pantalla de mesero solo ve /mesero (y su cuenta), aunque escriba otra dirección.
+  if (isWaiterScreen(user) && location.pathname !== '/mesero' && location.pathname !== '/account')
+    return <Navigate to="/mesero" replace />;
   if (!canAccessPath(location.pathname, user.role, config, rolePermissions(user))) return <AccessDenied />;
   return <>{children}</>;
 }
@@ -176,10 +183,7 @@ function PublicRoute({ children }: { children: React.ReactNode }) {
   if (user?.role === 'superadmin') return <Navigate to="/platform" replace />;
   if (user)
     return (
-      <Navigate
-        to={user.businessActive === false ? '/suspended' : isConfigured ? '/dashboard' : '/business-setup'}
-        replace
-      />
+      <Navigate to={user.businessActive === false || isConfigured ? homePathFor(user) : '/business-setup'} replace />
     );
   return <>{children}</>;
 }
@@ -246,6 +250,7 @@ export const router = createBrowserRouter([
     <PublicRoute>{isInstalledApp() ? <Navigate to="/login" replace /> : <LandingPage />}</PublicRoute>,
   ),
   appRoute('/descargas', <Downloads />),
+  appRoute('/qr/:code', <QrRedirect />),
   appRoute('/terminos', <Terms />),
   appRoute('/privacidad', <Privacy />),
   appRoute(
@@ -268,6 +273,7 @@ export const router = createBrowserRouter([
   ),
   appRoute('/suspended', protect(<SuspendedBusiness />)),
   appRoute('/platform', protect(<PlatformAdmin />)),
+  appRoute('/mesero', protect(<WaiterMobile />)),
   {
     // Ruta sin path: aporta el marco persistente y la protección compartida.
     element: protect(<AppShell />),
