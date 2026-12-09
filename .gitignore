@@ -26,6 +26,8 @@ backups/
 .env
 .env.*
 !.env.example
+# Dirección pública del servidor para la app de Android (no es un secreto)
+!.env.android
 
 # Firebase: caché, logs y llaves de servicio
 .firebase/

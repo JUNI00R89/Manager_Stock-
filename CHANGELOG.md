@@ -9,6 +9,9 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 ## [Unreleased]
 
 ### Added
+- App de Android (`android/`, Capacitor 8.6.0): la misma web empaquetada y
+  conectada al servidor publicado (`.env.android`). Se arma con
+  `npm run android:apk`; cierra PEN-29.
 - QR del afiche con destino editable: el afiche impreso lleva siempre a
   `/qr/afiche` y el SUPERADMIN elige desde Plataforma a dónde manda, sin volver
   a imprimir (migración 019).
