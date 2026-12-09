@@ -21,6 +21,11 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 - El personal del restaurante con PIN y los ajustes del restaurante y del menú
   se guardan en el servidor, no solo en el navegador; el PIN va cifrado (#43).
 
+### Changed
+- Descargas: la app de Android y el lector de códigos aparecen disponibles y se
+  descargan de la versión v1.1.0 publicada en el repositorio; Windows y Linux
+  quedan como «Próximamente» y iPhone remite a la app web.
+
 ### Fixed
 - Crear o listar traslados entre ubicaciones ya no da error 500.
 - El nombre de la ubicación se ve en las listas de bodega, traslados y entradas.
