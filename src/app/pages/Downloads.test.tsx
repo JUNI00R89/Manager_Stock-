@@ -75,17 +75,17 @@ describe('Descargas: app web', () => {
 });
 
 describe('Descargas: instaladores', () => {
-  it('Manager Stock para Android y el lector se descargan desde la última versión publicada', async () => {
+  it('Manager Stock para Android y el lector se descargan de la versión publicada en el repositorio oficial', async () => {
     await renderPage(FIREFOX);
     const android = screen.getByRole('link', { name: /Descargar Manager Stock para Android/ });
     expect(android).toHaveAttribute(
       'href',
-      expect.stringMatching(/releases\/latest\/download\/Manager-Stock-Android\.apk$/),
+      expect.stringMatching(/Manager_Stock-\/releases\/download\/v1\.1\.0\/Manager-Stock-1\.1\.0-Android\.apk$/),
     );
     const lector = screen.getByRole('link', { name: /Descargar el lector de códigos/ });
     expect(lector).toHaveAttribute(
       'href',
-      expect.stringMatching(/releases\/latest\/download\/Lector-Manager-Stock\.apk$/),
+      expect.stringMatching(/Manager_Stock-\/releases\/download\/v1\.1\.0\/Manager-Stock-Lector-Bluetooth-0\.9\.apk$/),
     );
   });
 

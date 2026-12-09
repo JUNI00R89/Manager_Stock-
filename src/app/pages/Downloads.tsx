@@ -14,9 +14,9 @@ import {
   ScanLine,
 } from 'lucide-react';
 
-// Los instaladores se publican en GitHub Releases. «latest» es la última versión publicada (no la de prueba);
-// cada versión debe llevar los archivos con estos mismos nombres para que los enlaces no cambien.
-const RELEASES = 'https://github.com/JUNI00R89/Manager-Stock_demo_def/releases/latest/download';
+// Los APK están en la versión publicada del repositorio oficial (GitHub Releases). Los archivos llevan la
+// versión en el nombre, así que al publicar una versión nueva hay que actualizar estas dos rutas.
+const RELEASES = 'https://github.com/JUNI00R89/Manager_Stock-/releases/download/v1.1.0';
 
 interface Platform {
   name: string;
@@ -35,7 +35,7 @@ const platforms: Platform[] = [
     status: 'Disponible',
     detail:
       'Manager Stock en el celular o la tablet, conectado a tu cuenta. Al abrir el archivo, Android puede pedir permiso para instalar apps de este origen.',
-    download: { url: `${RELEASES}/Manager-Stock-Android.apk`, label: 'Descargar Manager Stock para Android' },
+    download: { url: `${RELEASES}/Manager-Stock-1.1.0-Android.apk`, label: 'Descargar Manager Stock para Android' },
   },
   {
     name: 'Lector de códigos',
@@ -43,8 +43,8 @@ const platforms: Platform[] = [
     icon: ScanLine,
     status: 'Disponible',
     detail:
-      'Convierte el celular en lector de códigos de barras y QR para la caja del computador, por Bluetooth y sin internet. Algunos fabricantes no habilitan el modo teclado Bluetooth.',
-    download: { url: `${RELEASES}/Lector-Manager-Stock.apk`, label: 'Descargar el lector de códigos' },
+      'Convierte el celular en lector de códigos de barras para la caja del computador, por Bluetooth y sin internet. Algunos fabricantes no habilitan el modo teclado Bluetooth.',
+    download: { url: `${RELEASES}/Manager-Stock-Lector-Bluetooth-0.9.apk`, label: 'Descargar el lector de códigos' },
   },
   {
     name: 'Windows',
