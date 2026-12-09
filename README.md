@@ -36,6 +36,9 @@ de un prototipo; cada etapa entró por rama y pull request
 - **Sin internet:** la web abre con los últimos datos guardados y las
   operaciones se envían al volver la conexión, sin duplicarse. La app web se
   puede instalar ([ADR-006](docs/adr/ADR-006-web-principal-y-android.md)).
+- **Android:** la misma web como app (`android/`, Capacitor) y una app aparte
+  que convierte el celular en lector de códigos por Bluetooth
+  (`lector-bluetooth/`). Los APK se publican en los releases de GitHub.
 - **Plataforma:** administración global para el SUPERADMIN (negocios,
   suscripciones, usuarios, soporte y auditoría).
 
@@ -135,6 +138,12 @@ códigos de error: [`docs/api/`](docs/api/README.md).
 [`docs/operations/despliegue.md`](docs/operations/despliegue.md) y
 [`docs/operations/prueba-gratis.md`](docs/operations/prueba-gratis.md).
 Mercado Pago: [`docs/operations/suscripciones-mercadopago.md`](docs/operations/suscripciones-mercadopago.md).
+
+App de Android: `npm run android:apk` compila la web con `.env.android`
+(dirección del servidor publicado), la copia a `android/` y arma
+`android/app/build/outputs/apk/debug/app-debug.apk`. Necesita JDK 21 y el SDK de
+Android; el APK se firma con la llave de depuración, así que sirve para
+instalar a mano pero no para la tienda de Google.
 
 ## Documentación
 

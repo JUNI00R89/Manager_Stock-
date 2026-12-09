@@ -8,6 +8,13 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
 
 ## [Unreleased]
 
+### Added
+- App de Android (`android/`, Capacitor 8.6.0): la misma web empaquetada y
+  conectada al servidor publicado (`.env.android`). Se arma con
+  `npm run android:apk`; cierra PEN-29.
+- Pantalla del mesero para el celular, con PIN por mesero, y el QR del afiche
+  con destino editable desde la plataforma (#43).
+
 ### Fixed
 - Con el stock negativo apagado nadie deja existencias bajo cero, tampoco el
   dueño ni el administrador; el permiso `inventory.negative` solo deja cambiar
