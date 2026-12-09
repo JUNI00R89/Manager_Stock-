@@ -6851,6 +6851,106 @@
         }
       }
     },
+    "/api/public/qr/{code}": {
+      "get": {
+        "summary": "Public Qr Destination",
+        "operationId": "public_qr_destination_api_public_qr__code__get",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Code"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/qr-links": {
+      "get": {
+        "summary": "Platform Qr Links",
+        "operationId": "platform_qr_links_api_platform_qr_links_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/qr-links/{code}": {
+      "put": {
+        "summary": "Platform Update Qr Link",
+        "operationId": "platform_update_qr_link_api_platform_qr_links__code__put",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Code"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QrLinkPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/services/appointments/{appointment_id}/schedule": {
       "patch": {
         "summary": "Move Appointment",
@@ -9694,6 +9794,20 @@
           "items"
         ],
         "title": "PurchaseOrderReceivePayload"
+      },
+      "QrLinkPayload": {
+        "properties": {
+          "destination": {
+            "type": "string",
+            "maxLength": 600,
+            "title": "Destination"
+          }
+        },
+        "type": "object",
+        "required": [
+          "destination"
+        ],
+        "title": "QrLinkPayload"
       },
       "RecipeIngredientPayload": {
         "properties": {
