@@ -206,6 +206,21 @@ Tras agregar una migración: `python scripts/generate_postgres_schema.py`.
 | `test_inventory_locations.py` (ampliada) | Con el stock negativo apagado, ni el dueño puede sacar más de lo que hay (409); al encenderlo, la misma salida pasa |
 | `Appointments.test.tsx` | La agenda va a la semana siguiente, la cita se abre con Enter, el detalle se cierra con «Cerrar» y «Hoy» vuelve a la semana actual |
 
+## Pruebas agregadas con el QR del afiche y la pantalla de mesero (09/12/2026)
+
+| Archivo | Cubre |
+|---|---|
+| `test_inventory_transfers.py` | Crear, enviar y recibir un traslado sin perder existencias; la lista de traslados responde; el nombre de la ubicación aparece en su etiqueta |
+| `test_qr_afiche.py` | `/api/public/qr/afiche` responde sin sesión y un código que no existe da 404; sin sesión no se cambia el destino; el SUPERADMIN lo cambia a un link `https://` o a un camino de la web; se rechazan destinos inválidos o que mandan a otro QR |
+| `test_waiter_screen.py` | Pantalla de cada empleado solo en negocios de comidas; el rol Mesero se crea una vez (o se marca uno propio con ese nombre), tiene pedidos sin caja y no se borra; con ese rol se ven el menú, sus opciones y las mesas, pero no se cobra |
+| `test_restaurant_staff.py` | Personal del restaurante con PIN cifrado (nunca se devuelve), verificación del PIN, ajustes del restaurante y del menú en el servidor con permisos por rol, y otro negocio no ve ni edita ese personal |
+| `test_aislamiento_negocios.py` (ampliada) | Las rutas nuevas no dejan ver datos de otro negocio; `code` y `key` se prueban con un valor fijo |
+| `QrRedirect.test.tsx` | El QR lleva a una página de la web o a un link externo, y si el servidor no responde abre la principal |
+| `QrLinksPanel.test.tsx` | El panel muestra el destino y guarda uno nuevo; avisa antes de enviar uno que el servidor rechazaría |
+| `SharedWaiterGate.test.tsx` | La pantalla compartida pregunta quién toma el pedido, pide el PIN y se bloquea tras 3 minutos sin uso |
+| `UsersRoles.test.tsx` | Elegir el rol Mesero pone la pantalla de mesero; el rol no se elimina; en una tienda no aparece la pantalla |
+| `restaurantServerSync.test.ts` | El personal, el PIN y los nombres de mesa se leen y guardan en el servidor |
+
 ## Mediciones de la versión 1.0.0
 
 Tiempos de las vistas, lector, anchos de 320 px a 4K, navegadores y
