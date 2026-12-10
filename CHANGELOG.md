@@ -22,6 +22,9 @@ Categorías: Added, Changed, Deprecated, Removed, Fixed, Security.
   se guardan en el servidor, no solo en el navegador; el PIN va cifrado (#43).
 
 ### Changed
+- README con capturas de cada tipo de negocio, un GIF de una venta completa,
+  enlaces a la app publicada y a la descarga de Android, e índice
+  (`docs/img/readme/`).
 - Descargas: la app de Android y el lector de códigos aparecen disponibles y se
   descargan de la versión v1.1.0 publicada en el repositorio; Windows y Linux
   quedan como «Próximamente» y iPhone remite a la app web.

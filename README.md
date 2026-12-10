@@ -1,14 +1,69 @@
+<div align="center">
+
 # Manager Stock
 
-SaaS de inventario, ventas y operación para negocios pequeños en Colombia
-(tiendas, comidas, hoteles, servicios y bodegas).
+**Inventario, ventas y operación para negocios pequeños en Colombia:**
+tiendas, comidas, hoteles, servicios y bodegas, en un solo lugar.
+
+[![CI](https://github.com/JUNI00R89/Manager_Stock-/actions/workflows/ci.yml/badge.svg)](https://github.com/JUNI00R89/Manager_Stock-/actions/workflows/ci.yml)
+[![Versión](https://img.shields.io/github/v/release/JUNI00R89/Manager_Stock-?label=versi%C3%B3n)](https://github.com/JUNI00R89/Manager_Stock-/releases/latest)
+![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-Python-009688?logo=fastapi&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-producci%C3%B3n-4169E1?logo=postgresql&logoColor=white)
+
+[**Abrir la app**](https://manager-stock-oficial.onrender.com) ·
+[**Descargar para Android**](https://github.com/JUNI00R89/Manager_Stock-/releases/latest) ·
+[Documentación](docs/) ·
+[Cambios](CHANGELOG.md)
+
+<img src="docs/img/readme/panel.png" alt="Panel de control de Manager Stock con las ventas del día, el ticket promedio y la gráfica de ingresos de los últimos 7 días" width="900">
+
+</div>
 
 Proyecto formativo SENA – Tecnología en Análisis y Desarrollo de Software (ADSO).
 
-**Estado:** funcional y en cierre. El repositorio se armó por etapas a partir
-de un prototipo; cada etapa entró por rama y pull request
-([`docs/plan-etapas.md`](docs/plan-etapas.md)). Los cambios están en el
-[CHANGELOG](CHANGELOG.md) y lo que falta, en [`docs/pendientes.md`](docs/pendientes.md).
+**Estado:** versión 1.1.0 publicada, con la web en línea y la app de Android.
+El repositorio se armó por etapas a partir de un prototipo; cada etapa entró
+por rama y pull request ([`docs/plan-etapas.md`](docs/plan-etapas.md)). Los
+cambios están en el [CHANGELOG](CHANGELOG.md) y lo que falta, en
+[`docs/pendientes.md`](docs/pendientes.md).
+
+> La app publicada corre en el plan gratuito de Render: si nadie la ha usado en
+> un rato, la primera carga puede tardar cerca de un minuto.
+
+**Contenido:** [Así se ve](#así-se-ve) · [Qué hace](#qué-hace) ·
+[Tecnologías](#tecnologías) · [Ejecutar en Windows](#ejecutar-en-windows) ·
+[Base de datos](#base-de-datos) · [Pruebas](#pruebas) · [API](#api) ·
+[Despliegue](#despliegue) · [Documentación](#documentación) · [Autores](#autores)
+
+## Así se ve
+
+Una venta de principio a fin: buscar el producto, armar el carrito, cobrar en
+efectivo y recibir el comprobante.
+
+<p align="center">
+  <img src="docs/img/readme/venta.gif" alt="Animación de una venta en el punto de venta: se busca café, se agregan cuatro productos al carrito, se cobra en efectivo y aparece el comprobante" width="900">
+</p>
+
+| | |
+|---|---|
+| <img src="docs/img/readme/punto-de-venta.png" alt="Punto de venta con la lista de productos, filtros por categoría y el carrito con cuatro productos"> | <img src="docs/img/readme/reportes.png" alt="Reportes y rentabilidad con ingresos, costo, utilidad y una gráfica de barras por día"> |
+| **Punto de venta:** búsqueda, escáner, categorías y varios medios de pago. | **Reportes:** ingresos, costo de lo vendido y utilidad por periodo. |
+| <img src="docs/img/readme/productos.png" alt="Catálogo de productos con valor del inventario, existencias y precios"> | <img src="docs/img/readme/bodega.png" alt="Resumen de bodega con valor al costo y a la venta, stock crítico y accesos a entradas, salidas y traslados"> |
+| **Productos:** existencias, precios y valor del inventario. | **Bodega:** entradas, salidas, traslados, conteos y lotes. |
+| <img src="docs/img/readme/hotel-disponibilidad.png" alt="Calendario de disponibilidad del hotel con las reservas por habitación"> | <img src="docs/img/readme/restaurante-catalogo.png" alt="Catálogo del restaurante con productos de venta, venta directa e ingredientes"> |
+| **Hotel:** reservas por habitación en un calendario. | **Comidas:** carta, venta directa, recetas y cocina. |
+| <img src="docs/img/readme/servicios-agenda.png" alt="Agenda semanal de citas por profesional"> | <img src="docs/img/readme/inicio.png" alt="Página de inicio pública de Manager Stock"> |
+| **Servicios:** agenda de citas por profesional. | **Página de inicio** con planes y descargas. |
+
+<p align="center">
+  <img src="docs/img/readme/movil-panel.png" alt="Panel de control en un celular, con la barra de navegación inferior" width="260"><br>
+  <em>En el celular, la misma web con navegación inferior.</em>
+</p>
+
+Las imágenes usan los negocios ficticios de
+[`docs/USUARIOS_DE_PRUEBA.md`](docs/USUARIOS_DE_PRUEBA.md) con ventas generadas
+por `scripts/seed_fake_sales_products.py`; no muestran datos reales.
 
 ## Qué hace
 
